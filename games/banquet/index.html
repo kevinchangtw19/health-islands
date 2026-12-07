@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>喜宴散場｜情境遊戲</title>
+<!--
+  喜宴散場 Before We Leave：七年級 第1單元第2章〈酒後誤事〉的情境遊戲（約 8～10 分鐘，可以取代簡報第 32 頁的兩人演練）
+  喜宴快散場，喝了酒的舅舅拿起車鑰匙要載大家回家。學生找線索、勸舅舅、提出回家的方法，看「舅舅願意聽」的分數走到三種結局。
+  三種結局都不演車禍；勸不成功的結局停在「勸不動，不是你的錯」。
+  單一檔案、不需要網路：直接開檔、下載到平板都能玩。網址加 ?print=1 是紙本版（老師用）。
+  這個檔是 製作檔/game_banquet.js 產生的；要改內容，改 製作檔/game_banquet_template.html 的 GAME 物件再重新產生。
+  腳本：製作檔/喜宴散場_腳本.md（Kevin 2026-11-30 同意）。數據與說法都取自〈酒後誤事〉簡報與備忘稿。
+-->
+<style>
+  :root{
+    --ink:#2b2b2b; --ink-2:#474b52; --ink-3:#676b73;
+    --paper:#fbf5e8; --card:#fffdf7; --line:#e3d6b8;
+    --c:#d93a3a; --sun:#ffd34d; --ok:#1d7f45; --ok-bg:#e2f4e7; --mix-bg:#fff1d6; --bad:#b42318; --bad-bg:#fde7e4; --blue:#3f6db5; --teal:#0b7d73;
+    --font:"PingFang TC","Noto Sans TC","Microsoft JhengHei","微軟正黑體",system-ui,sans-serif;
+    --ease:cubic-bezier(.16,1,.3,1);
+    --shadow-sm:0 6px 14px -8px rgba(43,43,43,.5);
+  }
+  *,*::before,*::after{box-sizing:border-box;}
+  html,body{margin:0;height:100%;}
+  body{font-family:var(--font);color:var(--ink);background:#f3e6cf;font-size:17px;line-height:1.65;-webkit-tap-highlight-color:transparent;overflow:hidden;}
+  button{font:inherit;color:inherit;}
+  :focus-visible{outline:3px solid var(--ink);outline-offset:3px;}
+
+  .app{display:grid;grid-template-columns:minmax(0,1fr) clamp(330px,38vw,450px);height:100vh;height:100dvh;}
+  body.chs-hub .app{height:calc(100vh - 58px);height:calc(100dvh - 58px);}
+
+  /* 左邊：喜宴廳 */
+  .view{position:relative;overflow:hidden;background:#f3e6cf;}
+  .stagebox{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);}
+  .stagebox svg{display:block;width:100%;height:100%;}
+  .scene{transition:opacity .45s ease;}
+  .scene.fade{opacity:0;}
+  .guest{transition:opacity 1.2s ease;}
+  .guest.gone{opacity:0;}
+  #clockHands line{transition:transform 1s var(--ease);transform-box:view-box;transform-origin:720px 92px;}
+
+  /* 可以點的線索圈 */
+  .hot{cursor:pointer;outline:none;}
+  .hot .ring{fill:none;stroke:#f59e0b;stroke-width:5;stroke-dasharray:12 9;transform-box:fill-box;transform-origin:center;animation:pulse 1.6s ease-in-out infinite;}
+  .hot .hit{fill:#fff;opacity:0;}
+  .hot:hover .hit,.hot:focus-visible .hit{opacity:.25;}
+  .hot:focus-visible .ring{stroke:var(--ink);stroke-width:6;}
+  .hot.found .ring{stroke:var(--ok);stroke-dasharray:none;animation:none;}
+  .hot .chk{display:none;}
+  .hot.found .chk{display:block;}
+  .hots.off .hot{display:none;}
+  @keyframes pulse{0%,100%{transform:scale(1);}50%{transform:scale(1.08);}}
+
+  /* 對話框 */
+  .bubble{position:absolute;transform:translate(-50%,calc(-100% - 6px)) scale(.96);max-width:min(64%,360px);width:max-content;background:var(--card);border:3px solid var(--ink);
+    border-radius:18px;padding:8px 14px;font-weight:900;font-size:clamp(14px,1.9vw,18px);line-height:1.45;opacity:0;transition:opacity .3s,transform .35s var(--ease);
+    pointer-events:none;box-shadow:var(--shadow-sm);z-index:3;}
+  .bubble.on{opacity:1;transform:translate(-50%,calc(-100% - 6px)) scale(1);}
+  .bubble::after{content:"";position:absolute;left:calc(50% + var(--tail,0px));bottom:-14px;margin-left:-12px;border:12px solid transparent;border-top-color:var(--ink);border-bottom:0;}
+  .bubble .who{display:block;font-size:.72em;color:var(--ink-3);font-weight:800;}
+
+  /* 左上角：時間和「舅舅願意聽」 */
+  .hud{position:absolute;left:12px;top:12px;display:flex;flex-wrap:wrap;gap:8px;z-index:4;pointer-events:none;}
+  .chip{display:flex;align-items:center;gap:8px;background:var(--card);border:2.5px solid var(--ink);border-radius:999px;padding:4px 12px;font-weight:900;font-size:15px;box-shadow:var(--shadow-sm);font-variant-numeric:tabular-nums;}
+  .chip small{font-size:11.5px;color:var(--ink-3);font-weight:800;}
+  .meter{width:120px;height:14px;border:2px solid var(--ink);border-radius:999px;background:#fff;overflow:hidden;}
+  .meter i{display:block;height:100%;width:40%;background:#f28aa8;border-right:2px solid var(--ink);transition:width .8s var(--ease),background .4s;}
+  .meter i.hi{background:#7cc58a;} .meter i.lo{background:#f2a07b;}
+  .chip .num{min-width:2ch;text-align:right;}
+  .chip.bump{animation:bump .5s var(--ease);}
+  @keyframes bump{0%{transform:scale(1);}40%{transform:scale(1.08);}100%{transform:scale(1);}}
+  .hud.hide{display:none;}
+
+  /* 右邊：敘述與選項 */
+  .panel{overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--paper);border-left:4px solid var(--ink);padding:16px 18px 26px;}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;}
+  .tag{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:800;color:var(--teal);background:#e2f3f1;border:2px solid var(--teal);padding:1px 11px;border-radius:14px;}
+  .toggle{font-size:12.5px;font-weight:800;border:2px solid var(--ink);background:var(--card);border-radius:999px;padding:2px 10px;cursor:pointer;white-space:nowrap;}
+  .toggle[aria-pressed="true"]{background:var(--sun);}
+  h1,h2{margin:0;line-height:1.3;text-wrap:balance;}
+  h1{font-size:27px;font-weight:900;}
+  h2{font-size:21px;font-weight:900;}
+  h1:focus,h2:focus{outline:none;}
+  .en{font-weight:700;font-size:.78em;color:var(--ink-3);}
+  .story{font-size:16.5px;line-height:1.8;margin:8px 0 12px;}
+  .prompt-en{font-weight:800;color:var(--blue);font-size:15px;margin:0 0 10px;}
+  .ic-s{width:30px;height:30px;flex:none;}
+  .ic-m{width:46px;height:46px;flex:none;}
+  .cast{display:grid;gap:6px;margin:10px 0 12px;}
+  .who-row{display:flex;align-items:center;gap:10px;font-size:15px;line-height:1.5;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:5px 10px;}
+  .found{display:grid;gap:7px;margin:0 0 10px;}
+  .clue{display:flex;gap:9px;align-items:center;border:2px solid var(--line);background:var(--card);border-radius:14px;padding:6px 10px;font-size:14.5px;line-height:1.5;}
+  .clue.plan{border-color:#7cc58a;background:var(--ok-bg);}
+  .clue b{display:block;font-size:14px;}
+  .pill{margin-left:auto;font-size:12px;font-weight:900;border:1.5px solid var(--ink);border-radius:999px;padding:0 8px;white-space:nowrap;background:#fff;}
+  .pill.plan{background:#d9f0df;}
+  .count{font-weight:900;font-size:15px;margin:2px 0 8px;}
+  .choices{display:grid;gap:9px;}
+  .choice{display:flex;align-items:center;gap:10px;text-align:left;width:100%;background:#fff;border:2px solid var(--ink);border-radius:16px;padding:10px 12px;cursor:pointer;
+    box-shadow:var(--shadow-sm);transition:background .2s,box-shadow .2s;}
+  .choice:hover{background:#fff8e1;box-shadow:0 8px 16px -8px rgba(43,43,43,.6);}
+  .choice .t{font-size:16px;font-weight:800;line-height:1.5;}
+  .choice .t .en{display:block;font-size:12px;}
+  .choice[disabled]{opacity:.55;cursor:not-allowed;box-shadow:none;background:#f3efe4;}
+  .letter{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;font-weight:900;font-size:13px;background:var(--sun);}
+  .fb{border:2px solid var(--ink);border-radius:16px;padding:12px 14px;margin-top:4px;}
+  .fb.good{background:var(--ok-bg);} .fb.mix{background:var(--mix-bg);} .fb.bad{background:var(--bad-bg);}
+  .fb .you{font-size:14px;color:var(--ink-2);font-weight:700;margin-bottom:6px;}
+  .fb .react{font-size:16px;font-weight:900;margin-bottom:6px;}
+  .fb .body{font-size:15.5px;line-height:1.75;}
+  .d{display:inline-block;font-size:13px;font-weight:900;padding:1px 10px;border-radius:999px;border:1.5px solid var(--ink);background:#fff;font-variant-numeric:tabular-nums;margin-top:8px;}
+  .d.up{background:#d9f0df;} .d.down{background:#fbd9d4;}
+  .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:14px;border:2px solid var(--ink);border-radius:999px;padding:12px 16px;
+    font-size:17px;font-weight:900;background:var(--sun);box-shadow:var(--shadow-sm);cursor:pointer;}
+  .btn:hover{filter:brightness(1.04);}
+  .btn[disabled]{background:#ece5d3;color:var(--ink-2);cursor:not-allowed;box-shadow:none;}
+  .btn.ghost{background:var(--card);}
+  .note{font-size:13.5px;color:var(--ink-2);background:var(--card);border-left:4px solid var(--teal);border-radius:8px;padding:7px 11px;margin-top:10px;line-height:1.6;}
+  .big{font-size:19px;font-weight:900;line-height:1.6;border:3px solid var(--ink);border-radius:16px;background:#fff;padding:12px 14px;margin:10px 0;}
+  .big.warm{background:#fff4e0;}
+  .todo{margin:6px 0 0;padding-left:1.2em;font-size:15.5px;line-height:1.8;}
+  .did{display:grid;gap:6px;margin:8px 0 12px;}
+  .did div{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:800;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:5px 10px;}
+  .did div.yes{border-color:#7cc58a;background:var(--ok-bg);}
+  .did .mk{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;font-size:13px;background:#fff;}
+  .did .yes .mk{background:#7cc58a;}
+  .link{display:inline-block;margin-top:12px;font-size:14px;font-weight:700;color:var(--ink-2);}
+  .anim{animation:rise .4s var(--ease);}
+  @keyframes rise{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+
+  @media (orientation:portrait),(max-width:760px){
+    body{overflow:auto;}
+    .app{grid-template-columns:1fr;grid-template-rows:minmax(220px,44vh) auto;height:auto;min-height:100vh;}
+    body.chs-hub .app{height:auto;}
+    .view{height:44vh;min-height:220px;}
+    .panel{border-left:0;border-top:4px solid var(--ink);overflow:visible;}
+    .chip{font-size:13px;padding:3px 10px;} .meter{width:84px;}
+    .hud{top:auto;bottom:8px;}   /* 直放：時間和量表放在畫面下方的空白，不擋對話框 */
+  }
+  @media (prefers-reduced-motion:reduce){
+    .hot .ring{animation:none;} .anim{animation:none;} .scene,.guest,.meter i,#clockHands line,.bubble{transition:none;}
+  }
+  body.less .hot .ring{animation:none;} body.less .anim{animation:none;} body.less .scene,body.less .guest,body.less .meter i,body.less #clockHands line,body.less .bubble{transition:none;}
+
+  /* 紙本版（?print=1） */
+  .print{background:#fff;color:#000;max-width:800px;margin:0 auto;padding:10px 8px;font-size:12.5px;line-height:1.5;}
+  .print h1{font-size:22px;margin:0 0 4px;}
+  .print h2{font-size:15px;margin:12px 0 5px;border-bottom:2px solid #000;padding-bottom:2px;break-after:avoid;page-break-after:avoid;}
+  .print table{width:100%;border-collapse:collapse;margin:4px 0;}
+  .print th,.print td{border:1px solid #777;padding:3px 5px;vertical-align:top;text-align:left;}
+  .print th{background:#f1ece0;white-space:nowrap;}
+  .print .say{font-weight:800;margin:6px 0 2px;}
+  .print .scn{break-inside:avoid;page-break-inside:avoid;margin-bottom:6px;}
+  .print .tools{display:flex;gap:8px;margin:8px 0 12px;}
+  .print .tools button,.print .tools a{border:2px solid #000;border-radius:999px;background:#ffd34d;padding:4px 14px;font-weight:800;cursor:pointer;color:#000;text-decoration:none;font-size:13px;}
+  .print ul{margin:2px 0;padding-left:1.3em;}
+  body.printmode{overflow:auto;background:#fff;}
+  @media print{
+    body{background:#fff;}
+    .print .tools{display:none;}
+    .chs-back{display:none !important;}
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="view" id="view">
+    <div class="stagebox" id="box">
+      <div class="scene" id="scene"></div>
+      <div class="bubble" id="bubble" aria-live="polite"></div>
+    </div>
+    <div class="hud hide" id="hud">
+      <div class="chip" id="clock">🕘 <span id="clockTxt">8:40</span></div>
+      <div class="chip" id="meterChip"><span>舅舅願意聽<br><small>Willing to listen</small></span><span class="meter" aria-hidden="true"><i id="meterBar"></i></span><span class="num" id="meterNum">40</span></div>
+    </div>
+  </div>
+  <main class="panel" id="panel"></main>
+</div>
+
+<script>
+var ART = {"hall":{"w":1000,"h":640,"svg":"<defs><filter id=\"wobA\" filterUnits=\"userSpaceOnUse\" x=\"-20\" y=\"-20\" width=\"1040\" height=\"680\"><feTurbulence type=\"fractalNoise\" baseFrequency=\"0.022\" numOctaves=\"2\" seed=\"63\" result=\"n\"/><feDisplacementMap in=\"SourceGraphic\" in2=\"n\" scale=\"4\" xChannelSelector=\"R\" yChannelSelector=\"G\"/></filter></defs><rect width=\"1000\" height=\"640\" fill=\"#FFF6E8\"/><rect y=\"300\" width=\"1000\" height=\"340\" fill=\"#F6E6CC\"/><g filter=\"url(#wobA)\"><path d=\"M440 24 H560 Q570 24 570 34 V136 Q570 146 560 146 H440 Q430 146 430 136 V34 Q430 24 440 24 Z\" fill=\"#D93A3A\"/><path d=\"M440 24 H560 Q570 24 570 34 V136 Q570 146 560 146 H440 Q430 146 430 136 V34 Q430 24 440 24 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M438 36 H562\" fill=\"none\" stroke=\"#F2C14E\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M120 0 V30\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M76 76 a44 40 0 1 0 88 0 a44 40 0 1 0 -88 0 Z\" fill=\"#E23B3B\"/><path d=\"M76 76 a44 40 0 1 0 88 0 a44 40 0 1 0 -88 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M105 32 H135 Q138 32 138 35 V39 Q138 42 135 42 H105 Q102 42 102 39 V35 Q102 32 105 32 Z\" fill=\"#F2C14E\"/><path d=\"M105 32 H135 Q138 32 138 35 V39 Q138 42 135 42 H105 Q102 42 102 39 V35 Q102 32 105 32 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M105 110 H135 Q138 110 138 113 V117 Q138 120 135 120 H105 Q102 120 102 117 V113 Q102 110 105 110 Z\" fill=\"#F2C14E\"/><path d=\"M105 110 H135 Q138 110 138 113 V117 Q138 120 135 120 H105 Q102 120 102 117 V113 Q102 110 105 110 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M106 40 Q90 76 106 112 M134 40 Q150 76 134 112 M120 120 V144\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M880 0 V30\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M836 76 a44 40 0 1 0 88 0 a44 40 0 1 0 -88 0 Z\" fill=\"#E23B3B\"/><path d=\"M836 76 a44 40 0 1 0 88 0 a44 40 0 1 0 -88 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M865 32 H895 Q898 32 898 35 V39 Q898 42 895 42 H865 Q862 42 862 39 V35 Q862 32 865 32 Z\" fill=\"#F2C14E\"/><path d=\"M865 32 H895 Q898 32 898 35 V39 Q898 42 895 42 H865 Q862 42 862 39 V35 Q862 32 865 32 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M865 110 H895 Q898 110 898 113 V117 Q898 120 895 120 H865 Q862 120 862 117 V113 Q862 110 865 110 Z\" fill=\"#F2C14E\"/><path d=\"M865 110 H895 Q898 110 898 113 V117 Q898 120 895 120 H865 Q862 120 862 117 V113 Q862 110 865 110 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M866 40 Q850 76 866 112 M894 40 Q910 76 894 112 M880 120 V144\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M676 92 a44 44 0 1 0 88 0 a44 44 0 1 0 -88 0 Z\" fill=\"#FFFFFF\"/><path d=\"M676 92 a44 44 0 1 0 88 0 a44 44 0 1 0 -88 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"720\" cy=\"58\" r=\"3.5\" fill=\"#3a3a3a\"/><circle cx=\"754\" cy=\"92\" r=\"3.5\" fill=\"#3a3a3a\"/><circle cx=\"720\" cy=\"126\" r=\"3.5\" fill=\"#3a3a3a\"/><circle cx=\"686\" cy=\"92\" r=\"3.5\" fill=\"#3a3a3a\"/><path d=\"M30 352 a120 26 0 1 0 240 0 a120 26 0 1 0 -240 0 Z\" fill=\"#FFFFFF\"/><path d=\"M30 352 a120 26 0 1 0 240 0 a120 26 0 1 0 -240 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M30 352 Q32 392 38 410 L262 410 Q268 392 270 352\" fill=\"#E05A4F\"/><path d=\"M30 352 Q32 392 38 410 L262 410 Q268 392 270 352\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M732 352 a120 26 0 1 0 240 0 a120 26 0 1 0 -240 0 Z\" fill=\"#FFFFFF\"/><path d=\"M732 352 a120 26 0 1 0 240 0 a120 26 0 1 0 -240 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M732 352 Q734 392 740 410 L964 410 Q970 392 972 352\" fill=\"#E05A4F\"/><path d=\"M732 352 Q734 392 740 410 L964 410 Q970 392 972 352\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><g id=\"gst1\" class=\"guest\"><path d=\"M54 360 Q56 320 80 316 Q104 320 106 360 Z\" fill=\"#FFD9C2\"/><path d=\"M54 360 Q56 320 80 316 Q104 320 106 360 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M61 296 a19 19 0 1 0 38 0 a19 19 0 1 0 -38 0 Z\" fill=\"#FFDCC4\"/><path d=\"M61 296 a19 19 0 1 0 38 0 a19 19 0 1 0 -38 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g id=\"gst2\" class=\"guest\"><path d=\"M124 354 Q126 314 150 310 Q174 314 176 354 Z\" fill=\"#BFDDF5\"/><path d=\"M124 354 Q126 314 150 310 Q174 314 176 354 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M131 290 a19 19 0 1 0 38 0 a19 19 0 1 0 -38 0 Z\" fill=\"#FFDCC4\"/><path d=\"M131 290 a19 19 0 1 0 38 0 a19 19 0 1 0 -38 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g id=\"gst3\" class=\"guest\"><path d=\"M196 362 Q198 322 222 318 Q246 322 248 362 Z\" fill=\"#FFE38A\"/><path d=\"M196 362 Q198 322 222 318 Q246 322 248 362 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M203 298 a19 19 0 1 0 38 0 a19 19 0 1 0 -38 0 Z\" fill=\"#FFDCC4\"/><path d=\"M203 298 a19 19 0 1 0 38 0 a19 19 0 1 0 -38 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g id=\"gst4\" class=\"guest\"><path d=\"M754 362 Q756 322 780 318 Q804 322 806 362 Z\" fill=\"#9CD3A2\"/><path d=\"M754 362 Q756 322 780 318 Q804 322 806 362 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M761 298 a19 19 0 1 0 38 0 a19 19 0 1 0 -38 0 Z\" fill=\"#FFDCC4\"/><path d=\"M761 298 a19 19 0 1 0 38 0 a19 19 0 1 0 -38 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g id=\"gst5\" class=\"guest\"><path d=\"M826 354 Q828 314 852 310 Q876 314 878 354 Z\" fill=\"#FFC27A\"/><path d=\"M826 354 Q828 314 852 310 Q876 314 878 354 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M833 290 a19 19 0 1 0 38 0 a19 19 0 1 0 -38 0 Z\" fill=\"#FFDCC4\"/><path d=\"M833 290 a19 19 0 1 0 38 0 a19 19 0 1 0 -38 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g id=\"gst6\" class=\"guest\"><path d=\"M898 360 Q900 320 924 316 Q948 320 950 360 Z\" fill=\"#F7B6C2\"/><path d=\"M898 360 Q900 320 924 316 Q948 320 950 360 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M905 296 a19 19 0 1 0 38 0 a19 19 0 1 0 -38 0 Z\" fill=\"#FFDCC4\"/><path d=\"M905 296 a19 19 0 1 0 38 0 a19 19 0 1 0 -38 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g transform=\"translate(300 262) rotate(0) scale(1)\"><path d=\"M-86 150 Q-84 76 -30 62 L30 62 Q84 76 86 150 L86 220 L-86 220 Z\" fill=\"#D9D9D9\" transform=\"translate(7 7)\"/><path d=\"M-86 150 Q-84 76 -30 62 L30 62 Q84 76 86 150 L86 220 L-86 220 Z\" fill=\"#9DC3EA\"/><path d=\"M-86 150 Q-84 76 -30 62 L30 62 Q84 76 86 150 L86 220 L-86 220 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-18 62 L0 92 L18 62 Z\" fill=\"#FFFFFF\"/><path d=\"M-18 62 L0 92 L18 62 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M0 92 V200\" fill=\"none\" stroke=\"#6F95C7\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-54 0 a54 54 0 1 0 108 0 a54 54 0 1 0 -108 0 Z\" fill=\"#D9D9D9\" transform=\"translate(5 5)\"/><path d=\"M-54 0 a54 54 0 1 0 108 0 a54 54 0 1 0 -108 0 Z\" fill=\"#FFDCC4\"/><path d=\"M-54 0 a54 54 0 1 0 108 0 a54 54 0 1 0 -108 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-52 -12 Q-54 -58 -6 -60 Q44 -62 52 -18 Q40 -40 6 -40 Q-30 -42 -52 -12 Z\" fill=\"#3B3633\"/><path d=\"M-52 -12 Q-54 -58 -6 -60 Q44 -62 52 -18 Q40 -40 6 -40 Q-30 -42 -52 -12 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-63 4 a7 12 0 1 0 14 0 a7 12 0 1 0 -14 0 Z\" fill=\"#FFDCC4\"/><path d=\"M-63 4 a7 12 0 1 0 14 0 a7 12 0 1 0 -14 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M49 4 a7 12 0 1 0 14 0 a7 12 0 1 0 -14 0 Z\" fill=\"#FFDCC4\"/><path d=\"M49 4 a7 12 0 1 0 14 0 a7 12 0 1 0 -14 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><g opacity=\"0.75\"><path d=\"M-37 10 a11 7 0 1 0 22 0 a11 7 0 1 0 -22 0 Z\" fill=\"#EE7B7B\"/><path d=\"M-37 10 a11 7 0 1 0 22 0 a11 7 0 1 0 -22 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"0\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M15 10 a11 7 0 1 0 22 0 a11 7 0 1 0 -22 0 Z\" fill=\"#EE7B7B\"/><path d=\"M15 10 a11 7 0 1 0 22 0 a11 7 0 1 0 -22 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"0\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g id=\"u-happy\" class=\"fx\"><path d=\"M-24 -10 Q-16 -16 -8 -10 M8 -10 Q16 -16 24 -10\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-16 14 Q0 34 16 14 Z\" fill=\"#C8524F\"/><path d=\"M-16 14 Q0 34 16 14 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g id=\"u-annoyed\" class=\"fx\" style=\"display:none\"><path d=\"M-26 -18 L-8 -12 M8 -12 L26 -18\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"-15\" cy=\"-4\" r=\"4.5\" fill=\"#3a3a3a\"/><circle cx=\"15\" cy=\"-4\" r=\"4.5\" fill=\"#3a3a3a\"/><path d=\"M-14 22 Q0 12 14 22\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g id=\"u-think\" class=\"fx\" style=\"display:none\"><path d=\"M-26 -20 Q-16 -26 -6 -20 M6 -22 Q16 -28 26 -22\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"-15\" cy=\"-6\" r=\"4.5\" fill=\"#3a3a3a\"/><circle cx=\"15\" cy=\"-6\" r=\"4.5\" fill=\"#3a3a3a\"/><path d=\"M-2 20 a6 7 0 1 0 12 0 a6 7 0 1 0 -12 0 Z\" fill=\"#C8524F\"/><path d=\"M-2 20 a6 7 0 1 0 12 0 a6 7 0 1 0 -12 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g id=\"u-smile\" class=\"fx\" style=\"display:none\"><path d=\"M-24 -14 Q-16 -18 -8 -14 M8 -14 Q16 -18 24 -14\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-22 -2 Q-15 -8 -8 -2 M8 -2 Q15 -8 22 -2\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-12 16 Q0 26 12 16\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g id=\"u-sleep\" class=\"fx\" style=\"display:none\"><path d=\"M-22 -2 Q-15 4 -8 -2 M8 -2 Q15 4 22 -2\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-6 20 Q0 24 6 20\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g></g><g transform=\"translate(510 272) rotate(0) scale(0.94)\"><path d=\"M-80 150 Q-78 80 -28 66 L28 66 Q78 80 80 150 L80 220 L-80 220 Z\" fill=\"#D9D9D9\" transform=\"translate(7 7)\"/><path d=\"M-80 150 Q-78 80 -28 66 L28 66 Q78 80 80 150 L80 220 L-80 220 Z\" fill=\"#D9C9EE\"/><path d=\"M-80 150 Q-78 80 -28 66 L28 66 Q78 80 80 150 L80 220 L-80 220 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-10 70 V200 M10 70 V200\" fill=\"none\" stroke=\"#A98FD0\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"-22\" cy=\"110\" r=\"4\" fill=\"#3a3a3a\"/><circle cx=\"-22\" cy=\"140\" r=\"4\" fill=\"#3a3a3a\"/><path d=\"M-20 -58 a20 20 0 1 0 40 0 a20 20 0 1 0 -40 0 Z\" fill=\"#D6D6D6\"/><path d=\"M-20 -58 a20 20 0 1 0 40 0 a20 20 0 1 0 -40 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-50 0 a50 50 0 1 0 100 0 a50 50 0 1 0 -100 0 Z\" fill=\"#D9D9D9\" transform=\"translate(5 5)\"/><path d=\"M-50 0 a50 50 0 1 0 100 0 a50 50 0 1 0 -100 0 Z\" fill=\"#FFDCC4\"/><path d=\"M-50 0 a50 50 0 1 0 100 0 a50 50 0 1 0 -100 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-50 -6 Q-52 -52 0 -54 Q52 -52 50 -6 Q42 -34 0 -36 Q-42 -34 -50 -6 Z\" fill=\"#D6D6D6\"/><path d=\"M-50 -6 Q-52 -52 0 -54 Q52 -52 50 -6 Q42 -34 0 -36 Q-42 -34 -50 -6 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-27 -5 a12 12 0 1 0 24 0 a12 12 0 1 0 -24 0 ZM3 -5 a12 12 0 1 0 24 0 a12 12 0 1 0 -24 0 Z M-3 -5 H3\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><g opacity=\"0.45\"><path d=\"M-37 10 a11 7 0 1 0 22 0 a11 7 0 1 0 -22 0 Z\" fill=\"#F4A0A0\"/><path d=\"M-37 10 a11 7 0 1 0 22 0 a11 7 0 1 0 -22 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"0\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M15 10 a11 7 0 1 0 22 0 a11 7 0 1 0 -22 0 Z\" fill=\"#F4A0A0\"/><path d=\"M15 10 a11 7 0 1 0 22 0 a11 7 0 1 0 -22 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"0\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g id=\"a-worry\" class=\"fx\"><path d=\"M-22 -20 Q-14 -16 -6 -20 M6 -20 Q14 -16 22 -20\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"-14\" cy=\"-6\" r=\"4\" fill=\"#3a3a3a\"/><circle cx=\"14\" cy=\"-6\" r=\"4\" fill=\"#3a3a3a\"/><path d=\"M-10 20 Q0 15 10 20\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g id=\"a-gsmile\" class=\"fx\" style=\"display:none\"><path d=\"M-20 -6 Q-14 -11 -8 -6 M8 -6 Q14 -11 20 -6\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-12 16 Q0 26 12 16\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g></g><g transform=\"translate(712 270) rotate(0) scale(0.95)\"><path d=\"M-50 0 Q-58 -58 0 -58 Q58 -58 50 0 L58 72 Q40 80 30 64 L-30 64 Q-40 80 -58 72 Z\" fill=\"#3B3633\"/><path d=\"M-50 0 Q-58 -58 0 -58 Q58 -58 50 0 L58 72 Q40 80 30 64 L-30 64 Q-40 80 -58 72 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-78 150 Q-76 80 -26 66 L26 66 Q76 80 78 150 L78 220 L-78 220 Z\" fill=\"#D9D9D9\" transform=\"translate(7 7)\"/><path d=\"M-78 150 Q-76 80 -26 66 L26 66 Q76 80 78 150 L78 220 L-78 220 Z\" fill=\"#C9EBCF\"/><path d=\"M-78 150 Q-76 80 -26 66 L26 66 Q76 80 78 150 L78 220 L-78 220 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-26 66 Q0 84 26 66\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-48 0 a48 48 0 1 0 96 0 a48 48 0 1 0 -96 0 Z\" fill=\"#D9D9D9\" transform=\"translate(5 5)\"/><path d=\"M-48 0 a48 48 0 1 0 96 0 a48 48 0 1 0 -96 0 Z\" fill=\"#FFDCC4\"/><path d=\"M-48 0 a48 48 0 1 0 96 0 a48 48 0 1 0 -96 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-48 -4 Q-46 -50 0 -52 Q44 -50 48 -6 Q24 -34 -4 -30 Q-30 -28 -48 -4 Z\" fill=\"#3B3633\"/><path d=\"M-48 -4 Q-46 -50 0 -52 Q44 -50 48 -6 Q24 -34 -4 -30 Q-30 -28 -48 -4 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><g opacity=\"0.4\"><path d=\"M-37 10 a11 7 0 1 0 22 0 a11 7 0 1 0 -22 0 Z\" fill=\"#F4A0A0\"/><path d=\"M-37 10 a11 7 0 1 0 22 0 a11 7 0 1 0 -22 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"0\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M15 10 a11 7 0 1 0 22 0 a11 7 0 1 0 -22 0 Z\" fill=\"#F4A0A0\"/><path d=\"M15 10 a11 7 0 1 0 22 0 a11 7 0 1 0 -22 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"0\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g id=\"x-calm\" class=\"fx\"><circle cx=\"-14\" cy=\"-4\" r=\"4.5\" fill=\"#3a3a3a\"/><circle cx=\"14\" cy=\"-4\" r=\"4.5\" fill=\"#3a3a3a\"/><path d=\"M-10 16 Q0 24 10 16\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g></g><path d=\"M60 450 Q62 560 76 640 L924 640 Q938 560 940 450 Z\" fill=\"#D9D9D9\" transform=\"translate(8 8)\"/><path d=\"M60 450 Q62 560 76 640 L924 640 Q938 560 940 450 Z\" fill=\"#E05A4F\"/><path d=\"M60 450 Q62 560 76 640 L924 640 Q938 560 940 450 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M140 470 Q146 560 150 640 M300 482 Q302 560 304 640 M500 486 V640 M700 482 Q698 560 696 640 M860 470 Q854 560 850 640\" fill=\"none\" stroke=\"#B8433A\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M58 450 a442 82 0 1 0 884 0 a442 82 0 1 0 -884 0 Z\" fill=\"#FFFFFF\"/><path d=\"M58 450 a442 82 0 1 0 884 0 a442 82 0 1 0 -884 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M104 450 a396 64 0 1 0 792 0 a396 64 0 1 0 -792 0 Z\" fill=\"#F4F1EA\"/><path d=\"M104 450 a396 64 0 1 0 792 0 a396 64 0 1 0 -792 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M420 452 a80 20 0 1 0 160 0 a80 20 0 1 0 -160 0 Z\" fill=\"#FFFFFF\"/><path d=\"M420 452 a80 20 0 1 0 160 0 a80 20 0 1 0 -160 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M446 448 Q480 426 530 440 L550 428 L552 460 L530 452 Q480 468 446 448 Z\" fill=\"#E9B872\"/><path d=\"M446 448 Q480 426 530 440 L550 428 L552 460 L530 452 Q480 468 446 448 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"462\" cy=\"446\" r=\"3\" fill=\"#3a3a3a\"/><g transform=\"translate(420 440) rotate(0) scale(1)\"><path d=\"M-17 0 L-17 -78 Q-17 -92 -8 -100 L-8 -126 L8 -126 L8 -100 Q17 -92 17 -78 L17 0 Z\" fill=\"#D9D9D9\" transform=\"translate(6 6)\"/><path d=\"M-17 0 L-17 -78 Q-17 -92 -8 -100 L-8 -126 L8 -126 L8 -100 Q17 -92 17 -78 L17 0 Z\" fill=\"#C9893B\"/><path d=\"M-17 0 L-17 -78 Q-17 -92 -8 -100 L-8 -126 L8 -126 L8 -100 Q17 -92 17 -78 L17 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-15 -66 H15 Q17 -66 17 -64 V-36 Q17 -34 15 -34 H-15 Q-17 -34 -17 -36 V-64 Q-17 -66 -15 -66 Z\" fill=\"#F7E7C6\"/><path d=\"M-15 -66 H15 Q17 -66 17 -64 V-36 Q17 -34 15 -34 H-15 Q-17 -34 -17 -36 V-64 Q-17 -66 -15 -66 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-6 -134 H6 Q9 -134 9 -131 V-127 Q9 -124 6 -124 H-6 Q-9 -124 -9 -127 V-131 Q-9 -134 -6 -134 Z\" fill=\"#FFE38A\"/><path d=\"M-6 -134 H6 Q9 -134 9 -131 V-127 Q9 -124 6 -124 H-6 Q-9 -124 -9 -127 V-131 Q-9 -134 -6 -134 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g transform=\"translate(592 436) rotate(0) scale(1)\"><path d=\"M-18 0 L-18 -84 Q-18 -96 -9 -102 L-9 -128 L9 -128 L9 -102 Q18 -96 18 -84 L18 0 Z\" fill=\"#D9D9D9\" transform=\"translate(6 6)\"/><path d=\"M-18 0 L-18 -84 Q-18 -96 -9 -102 L-9 -128 L9 -128 L9 -102 Q18 -96 18 -84 L18 0 Z\" fill=\"#EAF4FA\"/><path d=\"M-18 0 L-18 -84 Q-18 -96 -9 -102 L-9 -128 L9 -128 L9 -102 Q18 -96 18 -84 L18 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-16 -70 H16 Q18 -70 18 -68 V-32 Q18 -30 16 -30 H-16 Q-18 -30 -18 -32 V-68 Q-18 -70 -16 -70 Z\" fill=\"#E8505B\"/><path d=\"M-16 -70 H16 Q18 -70 18 -68 V-32 Q18 -30 16 -30 H-16 Q-18 -30 -18 -32 V-68 Q-18 -70 -16 -70 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-6 -136 H6 Q9 -136 9 -133 V-129 Q9 -126 6 -126 H-6 Q-9 -126 -9 -129 V-133 Q-9 -136 -6 -136 Z\" fill=\"#E8222A\"/><path d=\"M-6 -136 H6 Q9 -136 9 -133 V-129 Q9 -126 6 -126 H-6 Q-9 -126 -9 -129 V-133 Q-9 -136 -6 -136 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g transform=\"translate(232 454) rotate(0) scale(0.95)\"><path d=\"M-15 0 L-18 -48 L18 -48 L15 0 Z\" fill=\"#D9D9D9\" transform=\"translate(6 6)\"/><path d=\"M-15 0 L-18 -48 L18 -48 L15 0 Z\" fill=\"#EAF4FA\"/><path d=\"M-15 0 L-18 -48 L18 -48 L15 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-14 -4 L-16 -36 L16 -36 L14 -4 Z\" fill=\"#F2C14E\"/><path d=\"M-14 -4 L-16 -36 L16 -36 L14 -4 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-14 -38 H14\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g transform=\"translate(368 478) rotate(-14) scale(0.55)\"><path d=\"M-8 -40 H10 Q32 -40 32 -18 V20 Q32 42 10 42 H-8 Q-30 42 -30 20 V-18 Q-30 -40 -8 -40 Z\" fill=\"#4A4F57\"/><path d=\"M-8 -40 H10 Q32 -40 32 -18 V20 Q32 42 10 42 H-8 Q-30 42 -30 20 V-18 Q-30 -40 -8 -40 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-9 -14 a10 10 0 1 0 20 0 a10 10 0 1 0 -20 0 Z\" fill=\"#8FA3B8\"/><path d=\"M-9 -14 a10 10 0 1 0 20 0 a10 10 0 1 0 -20 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-9 8 H11 Q16 8 16 13 V17 Q16 22 11 22 H-9 Q-14 22 -14 17 V13 Q-14 8 -9 8 Z\" fill=\"#8FA3B8\"/><path d=\"M-9 8 H11 Q16 8 16 13 V17 Q16 22 11 22 H-9 Q-14 22 -14 17 V13 Q-14 8 -9 8 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M32 -18 L80 -18 M66 -18 V-4 M76 -18 V-8\" fill=\"none\" stroke=\"#9AA3AD\" stroke-width=\"9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-43 -40 a13 13 0 1 0 26 0 a13 13 0 1 0 -26 0 Z\" fill=\"none\"/><path d=\"M-43 -40 a13 13 0 1 0 26 0 a13 13 0 1 0 -26 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g transform=\"translate(772 446) rotate(0) scale(0.95)\"><path d=\"M-16 0 L-16 -70 Q-16 -86 -7 -94 L-7 -112 L7 -112 L7 -94 Q16 -86 16 -70 L16 0 Z\" fill=\"#D9D9D9\" transform=\"translate(6 6)\"/><path d=\"M-16 0 L-16 -70 Q-16 -86 -7 -94 L-7 -112 L7 -112 L7 -94 Q16 -86 16 -70 L16 0 Z\" fill=\"#7DBB8A\"/><path d=\"M-16 0 L-16 -70 Q-16 -86 -7 -94 L-7 -112 L7 -112 L7 -94 Q16 -86 16 -70 L16 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-14 -60 H14 Q16 -60 16 -58 V-38 Q16 -36 14 -36 H-14 Q-16 -36 -16 -38 V-58 Q-16 -60 -14 -60 Z\" fill=\"#FFFFFF\"/><path d=\"M-14 -60 H14 Q16 -60 16 -58 V-38 Q16 -36 14 -36 H-14 Q-16 -36 -16 -38 V-58 Q-16 -60 -14 -60 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-5 -120 H5 Q8 -120 8 -117 V-114 Q8 -111 5 -111 H-5 Q-8 -111 -8 -114 V-117 Q-8 -120 -5 -120 Z\" fill=\"#E8222A\"/><path d=\"M-5 -120 H5 Q8 -120 8 -117 V-114 Q8 -111 5 -111 H-5 Q-8 -111 -8 -114 V-117 Q-8 -120 -5 -120 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"-5\" cy=\"-16\" r=\"3\" fill=\"#FFFFFF\"/><circle cx=\"4\" cy=\"-26\" r=\"2.5\" fill=\"#FFFFFF\"/></g><g transform=\"translate(822 462) rotate(0) scale(0.8)\"><path d=\"M-15 0 L-18 -48 L18 -48 L15 0 Z\" fill=\"#D9D9D9\" transform=\"translate(6 6)\"/><path d=\"M-15 0 L-18 -48 L18 -48 L15 0 Z\" fill=\"#EAF4FA\"/><path d=\"M-15 0 L-18 -48 L18 -48 L15 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-14 -4 L-16 -36 L16 -36 L14 -4 Z\" fill=\"#CFEFC6\"/><path d=\"M-14 -4 L-16 -36 L16 -36 L14 -4 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-14 -38 H14\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g transform=\"translate(642 486) rotate(0) scale(1)\"><path d=\"M-24 -16 L22 -22 L26 8 L-20 14 Z\" fill=\"#4A4F57\"/><path d=\"M-24 -16 L22 -22 L26 8 L-20 14 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-18 -12 L17 -17 L20 4 L-15 9 Z\" fill=\"#BFDDF5\"/><path d=\"M-18 -12 L17 -17 L20 4 L-15 9 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g transform=\"translate(150 486) rotate(0) scale(1)\"><path d=\"M-28 -18 L24 -26 L30 10 L-22 18 Z\" fill=\"#D93A3A\"/><path d=\"M-28 -18 L24 -26 L30 10 L-22 18 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g></g><text x=\"500\" y=\"116\" font-family=\"PingFang TC, Microsoft JhengHei, sans-serif\" font-size=\"84\" font-weight=\"bold\" fill=\"#F2C14E\" text-anchor=\"middle\">囍</text><text x=\"148\" y=\"494\" font-family=\"PingFang TC, Microsoft JhengHei, sans-serif\" font-size=\"20\" font-weight=\"bold\" fill=\"#F2C14E\" text-anchor=\"middle\">囍</text><text x=\"592\" y=\"394\" font-family=\"PingFang TC, Microsoft JhengHei, sans-serif\" font-size=\"15\" font-weight=\"bold\" fill=\"#FFFFFF\" text-anchor=\"middle\">米酒</text><g id=\"clockHands\" stroke=\"#3a3a3a\" stroke-linecap=\"round\"><line id=\"hHour\" x1=\"720\" y1=\"92\" x2=\"720\" y2=\"68\" stroke-width=\"6\"/><line id=\"hMin\" x1=\"720\" y1=\"92\" x2=\"720\" y2=\"58\" stroke-width=\"4\"/></g><circle cx=\"720\" cy=\"92\" r=\"5\" fill=\"#3a3a3a\"/>","bg":["#FFF6E8","#F6E6CC"]},"hot":{"key":[372,470,44],"cup":[232,424,46],"soda":[790,418,54],"phone":[642,480,42],"invite":[152,484,42]},"home_cousin":{"w":1000,"h":640,"svg":"<defs><filter id=\"wobE\" filterUnits=\"userSpaceOnUse\" x=\"-20\" y=\"-20\" width=\"1040\" height=\"680\"><feTurbulence type=\"fractalNoise\" baseFrequency=\"0.022\" numOctaves=\"2\" seed=\"64\" result=\"n\"/><feDisplacementMap in=\"SourceGraphic\" in2=\"n\" scale=\"3.5\" xChannelSelector=\"R\" yChannelSelector=\"G\"/></filter></defs><rect width=\"1000\" height=\"640\" fill=\"#26345E\"/><rect y=\"470\" width=\"1000\" height=\"170\" fill=\"#3E4A6E\"/><circle cx=\"90\" cy=\"70\" r=\"3\" fill=\"#FFF3C4\"/><circle cx=\"210\" cy=\"140\" r=\"3\" fill=\"#FFF3C4\"/><circle cx=\"330\" cy=\"60\" r=\"3\" fill=\"#FFF3C4\"/><circle cx=\"610\" cy=\"110\" r=\"3\" fill=\"#FFF3C4\"/><circle cx=\"760\" cy=\"50\" r=\"3\" fill=\"#FFF3C4\"/><circle cx=\"900\" cy=\"150\" r=\"3\" fill=\"#FFF3C4\"/><circle cx=\"470\" cy=\"170\" r=\"3\" fill=\"#FFF3C4\"/><g filter=\"url(#wobE)\"><path d=\"M842 92 Q800 104 806 150 Q816 190 862 186 Q824 176 822 140 Q822 106 842 92 Z\" fill=\"#FFF3C4\"/><path d=\"M842 92 Q800 104 806 150 Q816 190 862 186 Q824 176 822 140 Q822 106 842 92 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M560 470 L560 300 L710 210 L860 300 L860 470 Z\" fill=\"#D9D9D9\" transform=\"translate(6 6)\"/><path d=\"M560 470 L560 300 L710 210 L860 300 L860 470 Z\" fill=\"#F3E6CF\"/><path d=\"M560 470 L560 300 L710 210 L860 300 L860 470 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M604 330 H666 Q670 330 670 334 V386 Q670 390 666 390 H604 Q600 390 600 386 V334 Q600 330 604 330 Z\" fill=\"#FFD966\"/><path d=\"M604 330 H666 Q670 330 670 334 V386 Q670 390 666 390 H604 Q600 390 600 386 V334 Q600 330 604 330 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M635 330 V390 M600 360 H670\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M744 360 H800 Q804 360 804 364 V466 Q804 470 800 470 H744 Q740 470 740 466 V364 Q740 360 744 360 Z\" fill=\"#B07A4F\"/><path d=\"M744 360 H800 Q804 360 804 364 V466 Q804 470 800 470 H744 Q740 470 740 466 V364 Q740 360 744 360 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"792\" cy=\"418\" r=\"4\" fill=\"#3a3a3a\"/><g transform=\"translate(330 426) rotate(0) scale(1)\"><path d=\"M-150 40 L-150 2 Q-146 -16 -122 -20 L-84 -60 Q-74 -70 -56 -70 L56 -70 Q74 -70 86 -58 L118 -20 Q146 -16 150 4 L150 40 Z\" fill=\"#D9D9D9\" transform=\"translate(6 6)\"/><path d=\"M-150 40 L-150 2 Q-146 -16 -122 -20 L-84 -60 Q-74 -70 -56 -70 L56 -70 Q74 -70 86 -58 L118 -20 Q146 -16 150 4 L150 40 Z\" fill=\"#9DC3EA\"/><path d=\"M-150 40 L-150 2 Q-146 -16 -122 -20 L-84 -60 Q-74 -70 -56 -70 L56 -70 Q74 -70 86 -58 L118 -20 Q146 -16 150 4 L150 40 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-76 -22 L-58 -54 L-6 -54 L-6 -22 Z\" fill=\"#BFDDF5\"/><path d=\"M-76 -22 L-58 -54 L-6 -54 L-6 -22 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M6 -22 L6 -54 L52 -54 L84 -22 Z\" fill=\"#BFDDF5\"/><path d=\"M6 -22 L6 -54 L52 -54 L84 -22 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-118 44 a26 26 0 1 0 52 0 a26 26 0 1 0 -52 0 Z\" fill=\"#E4E4E4\"/><path d=\"M-118 44 a26 26 0 1 0 52 0 a26 26 0 1 0 -52 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M66 44 a26 26 0 1 0 52 0 a26 26 0 1 0 -52 0 Z\" fill=\"#E4E4E4\"/><path d=\"M66 44 a26 26 0 1 0 52 0 a26 26 0 1 0 -52 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"-92\" cy=\"44\" r=\"6\" fill=\"#3a3a3a\"/><circle cx=\"92\" cy=\"44\" r=\"6\" fill=\"#3a3a3a\"/></g><path d=\"M360 400 Q356 364 376 364 Q396 364 392 400 Z\" fill=\"#3B3633\"/><path d=\"M360 400 Q356 364 376 364 Q396 364 392 400 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M362 384 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0 Z\" fill=\"#FFDCC4\"/><path d=\"M362 384 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M362 382 Q364 367 376 367 Q388 367 390 380 Q376 373 362 382 Z\" fill=\"#3B3633\"/><path d=\"M362 382 Q364 367 376 367 Q388 367 390 380 Q376 373 362 382 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M277 384 a15 15 0 1 0 30 0 a15 15 0 1 0 -30 0 Z\" fill=\"#FFDCC4\"/><path d=\"M277 384 a15 15 0 1 0 30 0 a15 15 0 1 0 -30 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M277 382 Q278 366 292 366 Q306 366 307 380 Q292 374 277 382 Z\" fill=\"#3B3633\"/><path d=\"M277 382 Q278 366 292 366 Q306 366 307 380 Q292 374 277 382 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><text x=\"292\" y=\"344\" font-family=\"PingFang TC, Microsoft JhengHei, sans-serif\" font-size=\"26\" font-weight=\"bold\" fill=\"#FFF3C4\" text-anchor=\"middle\">Z z z</text>","bg":["#26345E","#3E4A6E"]},"home_taxi":{"w":1000,"h":640,"svg":"<defs><filter id=\"wobE\" filterUnits=\"userSpaceOnUse\" x=\"-20\" y=\"-20\" width=\"1040\" height=\"680\"><feTurbulence type=\"fractalNoise\" baseFrequency=\"0.022\" numOctaves=\"2\" seed=\"65\" result=\"n\"/><feDisplacementMap in=\"SourceGraphic\" in2=\"n\" scale=\"3.5\" xChannelSelector=\"R\" yChannelSelector=\"G\"/></filter></defs><rect width=\"1000\" height=\"640\" fill=\"#26345E\"/><rect y=\"470\" width=\"1000\" height=\"170\" fill=\"#3E4A6E\"/><circle cx=\"90\" cy=\"70\" r=\"3\" fill=\"#FFF3C4\"/><circle cx=\"210\" cy=\"140\" r=\"3\" fill=\"#FFF3C4\"/><circle cx=\"330\" cy=\"60\" r=\"3\" fill=\"#FFF3C4\"/><circle cx=\"610\" cy=\"110\" r=\"3\" fill=\"#FFF3C4\"/><circle cx=\"760\" cy=\"50\" r=\"3\" fill=\"#FFF3C4\"/><circle cx=\"900\" cy=\"150\" r=\"3\" fill=\"#FFF3C4\"/><circle cx=\"470\" cy=\"170\" r=\"3\" fill=\"#FFF3C4\"/><g filter=\"url(#wobE)\"><path d=\"M842 92 Q800 104 806 150 Q816 190 862 186 Q824 176 822 140 Q822 106 842 92 Z\" fill=\"#FFF3C4\"/><path d=\"M842 92 Q800 104 806 150 Q816 190 862 186 Q824 176 822 140 Q822 106 842 92 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M560 470 L560 300 L710 210 L860 300 L860 470 Z\" fill=\"#D9D9D9\" transform=\"translate(6 6)\"/><path d=\"M560 470 L560 300 L710 210 L860 300 L860 470 Z\" fill=\"#F3E6CF\"/><path d=\"M560 470 L560 300 L710 210 L860 300 L860 470 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M604 330 H666 Q670 330 670 334 V386 Q670 390 666 390 H604 Q600 390 600 386 V334 Q600 330 604 330 Z\" fill=\"#FFD966\"/><path d=\"M604 330 H666 Q670 330 670 334 V386 Q670 390 666 390 H604 Q600 390 600 386 V334 Q600 330 604 330 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M635 330 V390 M600 360 H670\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M744 360 H800 Q804 360 804 364 V466 Q804 470 800 470 H744 Q740 470 740 466 V364 Q740 360 744 360 Z\" fill=\"#B07A4F\"/><path d=\"M744 360 H800 Q804 360 804 364 V466 Q804 470 800 470 H744 Q740 470 740 466 V364 Q740 360 744 360 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"792\" cy=\"418\" r=\"4\" fill=\"#3a3a3a\"/><g transform=\"translate(330 426) rotate(0) scale(1)\"><path d=\"M-150 40 L-150 2 Q-146 -16 -122 -20 L-84 -60 Q-74 -70 -56 -70 L56 -70 Q74 -70 86 -58 L118 -20 Q146 -16 150 4 L150 40 Z\" fill=\"#D9D9D9\" transform=\"translate(6 6)\"/><path d=\"M-150 40 L-150 2 Q-146 -16 -122 -20 L-84 -60 Q-74 -70 -56 -70 L56 -70 Q74 -70 86 -58 L118 -20 Q146 -16 150 4 L150 40 Z\" fill=\"#FFE38A\"/><path d=\"M-150 40 L-150 2 Q-146 -16 -122 -20 L-84 -60 Q-74 -70 -56 -70 L56 -70 Q74 -70 86 -58 L118 -20 Q146 -16 150 4 L150 40 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-76 -22 L-58 -54 L-6 -54 L-6 -22 Z\" fill=\"#BFDDF5\"/><path d=\"M-76 -22 L-58 -54 L-6 -54 L-6 -22 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M6 -22 L6 -54 L52 -54 L84 -22 Z\" fill=\"#BFDDF5\"/><path d=\"M6 -22 L6 -54 L52 -54 L84 -22 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-118 44 a26 26 0 1 0 52 0 a26 26 0 1 0 -52 0 Z\" fill=\"#E4E4E4\"/><path d=\"M-118 44 a26 26 0 1 0 52 0 a26 26 0 1 0 -52 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M66 44 a26 26 0 1 0 52 0 a26 26 0 1 0 -52 0 Z\" fill=\"#E4E4E4\"/><path d=\"M66 44 a26 26 0 1 0 52 0 a26 26 0 1 0 -52 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"-92\" cy=\"44\" r=\"6\" fill=\"#3a3a3a\"/><circle cx=\"92\" cy=\"44\" r=\"6\" fill=\"#3a3a3a\"/></g><path d=\"M304 334 H356 Q360 334 360 338 V350 Q360 354 356 354 H304 Q300 354 300 350 V338 Q300 334 304 334 Z\" fill=\"#FFFFFF\"/><path d=\"M304 334 H356 Q360 334 360 338 V350 Q360 354 356 354 H304 Q300 354 300 350 V338 Q300 334 304 334 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><text x=\"330\" y=\"350\" font-family=\"PingFang TC, Microsoft JhengHei, sans-serif\" font-size=\"14\" font-weight=\"bold\" fill=\"#3a3a3a\" text-anchor=\"middle\">TAXI</text>","bg":["#26345E","#3E4A6E"]},"home_aunt":{"w":1000,"h":640,"svg":"<defs><filter id=\"wobE\" filterUnits=\"userSpaceOnUse\" x=\"-20\" y=\"-20\" width=\"1040\" height=\"680\"><feTurbulence type=\"fractalNoise\" baseFrequency=\"0.022\" numOctaves=\"2\" seed=\"66\" result=\"n\"/><feDisplacementMap in=\"SourceGraphic\" in2=\"n\" scale=\"3.5\" xChannelSelector=\"R\" yChannelSelector=\"G\"/></filter></defs><rect width=\"1000\" height=\"640\" fill=\"#26345E\"/><rect y=\"470\" width=\"1000\" height=\"170\" fill=\"#3E4A6E\"/><circle cx=\"90\" cy=\"70\" r=\"3\" fill=\"#FFF3C4\"/><circle cx=\"210\" cy=\"140\" r=\"3\" fill=\"#FFF3C4\"/><circle cx=\"330\" cy=\"60\" r=\"3\" fill=\"#FFF3C4\"/><circle cx=\"610\" cy=\"110\" r=\"3\" fill=\"#FFF3C4\"/><circle cx=\"760\" cy=\"50\" r=\"3\" fill=\"#FFF3C4\"/><circle cx=\"900\" cy=\"150\" r=\"3\" fill=\"#FFF3C4\"/><circle cx=\"470\" cy=\"170\" r=\"3\" fill=\"#FFF3C4\"/><g filter=\"url(#wobE)\"><path d=\"M842 92 Q800 104 806 150 Q816 190 862 186 Q824 176 822 140 Q822 106 842 92 Z\" fill=\"#FFF3C4\"/><path d=\"M842 92 Q800 104 806 150 Q816 190 862 186 Q824 176 822 140 Q822 106 842 92 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M560 470 L560 300 L710 210 L860 300 L860 470 Z\" fill=\"#D9D9D9\" transform=\"translate(6 6)\"/><path d=\"M560 470 L560 300 L710 210 L860 300 L860 470 Z\" fill=\"#F3E6CF\"/><path d=\"M560 470 L560 300 L710 210 L860 300 L860 470 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M604 330 H666 Q670 330 670 334 V386 Q670 390 666 390 H604 Q600 390 600 386 V334 Q600 330 604 330 Z\" fill=\"#FFD966\"/><path d=\"M604 330 H666 Q670 330 670 334 V386 Q670 390 666 390 H604 Q600 390 600 386 V334 Q600 330 604 330 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M635 330 V390 M600 360 H670\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M744 360 H800 Q804 360 804 364 V466 Q804 470 800 470 H744 Q740 470 740 466 V364 Q740 360 744 360 Z\" fill=\"#B07A4F\"/><path d=\"M744 360 H800 Q804 360 804 364 V466 Q804 470 800 470 H744 Q740 470 740 466 V364 Q740 360 744 360 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"792\" cy=\"418\" r=\"4\" fill=\"#3a3a3a\"/><path d=\"M80 470 L80 330 L200 250 L320 330 L320 470 Z\" fill=\"#D9D9D9\" transform=\"translate(6 6)\"/><path d=\"M80 470 L80 330 L200 250 L320 330 L320 470 Z\" fill=\"#F7E1D6\"/><path d=\"M80 470 L80 330 L200 250 L320 330 L320 470 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M124 360 H176 Q180 360 180 364 V406 Q180 410 176 410 H124 Q120 410 120 406 V364 Q120 360 124 360 Z\" fill=\"#FFD966\"/><path d=\"M124 360 H176 Q180 360 180 364 V406 Q180 410 176 410 H124 Q120 410 120 406 V364 Q120 360 124 360 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M150 360 V410 M120 385 H180\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g>","bg":["#26345E","#3E4A6E"]},"taxi":{"w":1000,"h":640,"svg":"<defs><filter id=\"wobT\" filterUnits=\"userSpaceOnUse\" x=\"-20\" y=\"-20\" width=\"1040\" height=\"680\"><feTurbulence type=\"fractalNoise\" baseFrequency=\"0.022\" numOctaves=\"2\" seed=\"67\" result=\"n\"/><feDisplacementMap in=\"SourceGraphic\" in2=\"n\" scale=\"3.5\" xChannelSelector=\"R\" yChannelSelector=\"G\"/></filter></defs><rect width=\"1000\" height=\"640\" fill=\"#26345E\"/><rect y=\"470\" width=\"1000\" height=\"170\" fill=\"#3E4A6E\"/><circle cx=\"90\" cy=\"70\" r=\"3\" fill=\"#FFF3C4\"/><circle cx=\"210\" cy=\"140\" r=\"3\" fill=\"#FFF3C4\"/><circle cx=\"330\" cy=\"60\" r=\"3\" fill=\"#FFF3C4\"/><circle cx=\"610\" cy=\"110\" r=\"3\" fill=\"#FFF3C4\"/><circle cx=\"760\" cy=\"50\" r=\"3\" fill=\"#FFF3C4\"/><circle cx=\"900\" cy=\"150\" r=\"3\" fill=\"#FFF3C4\"/><circle cx=\"470\" cy=\"170\" r=\"3\" fill=\"#FFF3C4\"/><g filter=\"url(#wobT)\"><path d=\"M842 92 Q800 104 806 150 Q816 190 862 186 Q824 176 822 140 Q822 106 842 92 Z\" fill=\"#FFF3C4\"/><path d=\"M842 92 Q800 104 806 150 Q816 190 862 186 Q824 176 822 140 Q822 106 842 92 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M40 470 L40 150 L560 150 L560 470 Z\" fill=\"#D9D9D9\" transform=\"translate(6 6)\"/><path d=\"M40 470 L40 150 L560 150 L560 470 Z\" fill=\"#F3E6CF\"/><path d=\"M40 470 L40 150 L560 150 L560 470 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M206 300 H394 Q400 300 400 306 V464 Q400 470 394 470 H206 Q200 470 200 464 V306 Q200 300 206 300 Z\" fill=\"#FFD966\"/><path d=\"M206 300 H394 Q400 300 400 306 V464 Q400 470 394 470 H206 Q200 470 200 464 V306 Q200 300 206 300 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M300 300 V470\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M218 176 H382 Q390 176 390 184 V248 Q390 256 382 256 H218 Q210 256 210 248 V184 Q210 176 218 176 Z\" fill=\"#D93A3A\"/><path d=\"M218 176 H382 Q390 176 390 184 V248 Q390 256 382 256 H218 Q210 256 210 248 V184 Q210 176 218 176 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M74 210 a26 24 0 1 0 52 0 a26 24 0 1 0 -52 0 Z\" fill=\"#E23B3B\"/><path d=\"M74 210 a26 24 0 1 0 52 0 a26 24 0 1 0 -52 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M474 210 a26 24 0 1 0 52 0 a26 24 0 1 0 -52 0 Z\" fill=\"#E23B3B\"/><path d=\"M474 210 a26 24 0 1 0 52 0 a26 24 0 1 0 -52 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M616 452 H628 Q634 452 634 458 V504 Q634 510 628 510 H616 Q610 510 610 504 V458 Q610 452 616 452 Z\" fill=\"#8E86A8\"/><path d=\"M616 452 H628 Q634 452 634 458 V504 Q634 510 628 510 H616 Q610 510 610 504 V458 Q610 452 616 452 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M652 452 H664 Q670 452 670 458 V504 Q670 510 664 510 H652 Q646 510 646 504 V458 Q646 452 652 452 Z\" fill=\"#8E86A8\"/><path d=\"M652 452 H664 Q670 452 670 458 V504 Q670 510 664 510 H652 Q646 510 646 504 V458 Q646 452 652 452 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><g transform=\"translate(640 330) rotate(0) scale(0.6)\"><path d=\"M-80 150 Q-78 80 -28 66 L28 66 Q78 80 80 150 L80 220 L-80 220 Z\" fill=\"#D9D9D9\" transform=\"translate(7 7)\"/><path d=\"M-80 150 Q-78 80 -28 66 L28 66 Q78 80 80 150 L80 220 L-80 220 Z\" fill=\"#D9C9EE\"/><path d=\"M-80 150 Q-78 80 -28 66 L28 66 Q78 80 80 150 L80 220 L-80 220 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-10 70 V200 M10 70 V200\" fill=\"none\" stroke=\"#A98FD0\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"-22\" cy=\"110\" r=\"4\" fill=\"#3a3a3a\"/><circle cx=\"-22\" cy=\"140\" r=\"4\" fill=\"#3a3a3a\"/><path d=\"M-20 -58 a20 20 0 1 0 40 0 a20 20 0 1 0 -40 0 Z\" fill=\"#D6D6D6\"/><path d=\"M-20 -58 a20 20 0 1 0 40 0 a20 20 0 1 0 -40 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-50 0 a50 50 0 1 0 100 0 a50 50 0 1 0 -100 0 Z\" fill=\"#D9D9D9\" transform=\"translate(5 5)\"/><path d=\"M-50 0 a50 50 0 1 0 100 0 a50 50 0 1 0 -100 0 Z\" fill=\"#FFDCC4\"/><path d=\"M-50 0 a50 50 0 1 0 100 0 a50 50 0 1 0 -100 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-50 -6 Q-52 -52 0 -54 Q52 -52 50 -6 Q42 -34 0 -36 Q-42 -34 -50 -6 Z\" fill=\"#D6D6D6\"/><path d=\"M-50 -6 Q-52 -52 0 -54 Q52 -52 50 -6 Q42 -34 0 -36 Q-42 -34 -50 -6 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-27 -5 a12 12 0 1 0 24 0 a12 12 0 1 0 -24 0 ZM3 -5 a12 12 0 1 0 24 0 a12 12 0 1 0 -24 0 Z M-3 -5 H3\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><g opacity=\"0.45\"><path d=\"M-37 10 a11 7 0 1 0 22 0 a11 7 0 1 0 -22 0 Z\" fill=\"#F4A0A0\"/><path d=\"M-37 10 a11 7 0 1 0 22 0 a11 7 0 1 0 -22 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"0\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M15 10 a11 7 0 1 0 22 0 a11 7 0 1 0 -22 0 Z\" fill=\"#F4A0A0\"/><path d=\"M15 10 a11 7 0 1 0 22 0 a11 7 0 1 0 -22 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"0\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g id=\"a-worry\" class=\"fx\"><path d=\"M-22 -20 Q-14 -16 -6 -20 M6 -20 Q14 -16 22 -20\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"-14\" cy=\"-6\" r=\"4\" fill=\"#3a3a3a\"/><circle cx=\"14\" cy=\"-6\" r=\"4\" fill=\"#3a3a3a\"/><path d=\"M-10 20 Q0 15 10 20\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g id=\"a-gsmile\" class=\"fx\" style=\"display:none\"><path d=\"M-20 -6 Q-14 -11 -8 -6 M8 -6 Q14 -11 20 -6\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-12 16 Q0 26 12 16\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g></g><path d=\"M736 452 H748 Q754 452 754 458 V504 Q754 510 748 510 H736 Q730 510 730 504 V458 Q730 452 736 452 Z\" fill=\"#5E7FA8\"/><path d=\"M736 452 H748 Q754 452 754 458 V504 Q754 510 748 510 H736 Q730 510 730 504 V458 Q730 452 736 452 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M772 452 H784 Q790 452 790 458 V504 Q790 510 784 510 H772 Q766 510 766 504 V458 Q766 452 772 452 Z\" fill=\"#5E7FA8\"/><path d=\"M772 452 H784 Q790 452 790 458 V504 Q790 510 784 510 H772 Q766 510 766 504 V458 Q766 452 772 452 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><g transform=\"translate(760 334) rotate(0) scale(0.58)\"><path d=\"M-50 0 Q-58 -58 0 -58 Q58 -58 50 0 L58 72 Q40 80 30 64 L-30 64 Q-40 80 -58 72 Z\" fill=\"#3B3633\"/><path d=\"M-50 0 Q-58 -58 0 -58 Q58 -58 50 0 L58 72 Q40 80 30 64 L-30 64 Q-40 80 -58 72 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-78 150 Q-76 80 -26 66 L26 66 Q76 80 78 150 L78 220 L-78 220 Z\" fill=\"#D9D9D9\" transform=\"translate(7 7)\"/><path d=\"M-78 150 Q-76 80 -26 66 L26 66 Q76 80 78 150 L78 220 L-78 220 Z\" fill=\"#C9EBCF\"/><path d=\"M-78 150 Q-76 80 -26 66 L26 66 Q76 80 78 150 L78 220 L-78 220 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-26 66 Q0 84 26 66\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-48 0 a48 48 0 1 0 96 0 a48 48 0 1 0 -96 0 Z\" fill=\"#D9D9D9\" transform=\"translate(5 5)\"/><path d=\"M-48 0 a48 48 0 1 0 96 0 a48 48 0 1 0 -96 0 Z\" fill=\"#FFDCC4\"/><path d=\"M-48 0 a48 48 0 1 0 96 0 a48 48 0 1 0 -96 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-48 -4 Q-46 -50 0 -52 Q44 -50 48 -6 Q24 -34 -4 -30 Q-30 -28 -48 -4 Z\" fill=\"#3B3633\"/><path d=\"M-48 -4 Q-46 -50 0 -52 Q44 -50 48 -6 Q24 -34 -4 -30 Q-30 -28 -48 -4 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><g opacity=\"0.4\"><path d=\"M-37 10 a11 7 0 1 0 22 0 a11 7 0 1 0 -22 0 Z\" fill=\"#F4A0A0\"/><path d=\"M-37 10 a11 7 0 1 0 22 0 a11 7 0 1 0 -22 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"0\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M15 10 a11 7 0 1 0 22 0 a11 7 0 1 0 -22 0 Z\" fill=\"#F4A0A0\"/><path d=\"M15 10 a11 7 0 1 0 22 0 a11 7 0 1 0 -22 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"0\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g id=\"x-calm\" class=\"fx\"><circle cx=\"-14\" cy=\"-4\" r=\"4.5\" fill=\"#3a3a3a\"/><circle cx=\"14\" cy=\"-4\" r=\"4.5\" fill=\"#3a3a3a\"/><path d=\"M-10 16 Q0 24 10 16\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g></g><g transform=\"translate(860 520) rotate(0) scale(0.8)\"><path d=\"M-150 40 L-150 2 Q-146 -16 -122 -20 L-84 -60 Q-74 -70 -56 -70 L56 -70 Q74 -70 86 -58 L118 -20 Q146 -16 150 4 L150 40 Z\" fill=\"#D9D9D9\" transform=\"translate(6 6)\"/><path d=\"M-150 40 L-150 2 Q-146 -16 -122 -20 L-84 -60 Q-74 -70 -56 -70 L56 -70 Q74 -70 86 -58 L118 -20 Q146 -16 150 4 L150 40 Z\" fill=\"#FFE38A\"/><path d=\"M-150 40 L-150 2 Q-146 -16 -122 -20 L-84 -60 Q-74 -70 -56 -70 L56 -70 Q74 -70 86 -58 L118 -20 Q146 -16 150 4 L150 40 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-76 -22 L-58 -54 L-6 -54 L-6 -22 Z\" fill=\"#BFDDF5\"/><path d=\"M-76 -22 L-58 -54 L-6 -54 L-6 -22 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M6 -22 L6 -54 L52 -54 L84 -22 Z\" fill=\"#BFDDF5\"/><path d=\"M6 -22 L6 -54 L52 -54 L84 -22 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-118 44 a26 26 0 1 0 52 0 a26 26 0 1 0 -52 0 Z\" fill=\"#E4E4E4\"/><path d=\"M-118 44 a26 26 0 1 0 52 0 a26 26 0 1 0 -52 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M66 44 a26 26 0 1 0 52 0 a26 26 0 1 0 -52 0 Z\" fill=\"#E4E4E4\"/><path d=\"M66 44 a26 26 0 1 0 52 0 a26 26 0 1 0 -52 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"-92\" cy=\"44\" r=\"6\" fill=\"#3a3a3a\"/><circle cx=\"92\" cy=\"44\" r=\"6\" fill=\"#3a3a3a\"/></g><path d=\"M820 444 H862 Q866 444 866 448 V456 Q866 460 862 460 H820 Q816 460 816 456 V448 Q816 444 820 444 Z\" fill=\"#FFFFFF\"/><path d=\"M820 444 H862 Q866 444 866 448 V456 Q866 460 862 460 H820 Q816 460 816 456 V448 Q816 444 820 444 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><text x=\"300\" y=\"236\" font-family=\"PingFang TC, Microsoft JhengHei, sans-serif\" font-size=\"54\" font-weight=\"bold\" fill=\"#F2C14E\" text-anchor=\"middle\">囍</text>","bg":["#26345E","#3E4A6E"]},"phone":{"w":1000,"h":640,"svg":"<defs><filter id=\"wobP\" filterUnits=\"userSpaceOnUse\" x=\"-20\" y=\"-20\" width=\"1040\" height=\"680\"><feTurbulence type=\"fractalNoise\" baseFrequency=\"0.022\" numOctaves=\"2\" seed=\"68\" result=\"n\"/><feDisplacementMap in=\"SourceGraphic\" in2=\"n\" scale=\"3\" xChannelSelector=\"R\" yChannelSelector=\"G\"/></filter></defs><rect width=\"1000\" height=\"640\" fill=\"#FBEFD9\"/><g filter=\"url(#wobP)\"><path d=\"M396 60 H604 Q640 60 640 96 V544 Q640 580 604 580 H396 Q360 580 360 544 V96 Q360 60 396 60 Z\" fill=\"#D9D9D9\" transform=\"translate(10 10)\"/><path d=\"M396 60 H604 Q640 60 640 96 V544 Q640 580 604 580 H396 Q360 580 360 544 V96 Q360 60 396 60 Z\" fill=\"#4A4F57\"/><path d=\"M396 60 H604 Q640 60 640 96 V544 Q640 580 604 580 H396 Q360 580 360 544 V96 Q360 60 396 60 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M394 100 H606 Q620 100 620 114 V526 Q620 540 606 540 H394 Q380 540 380 526 V114 Q380 100 394 100 Z\" fill=\"#F4F1EA\"/><path d=\"M394 100 H606 Q620 100 620 114 V526 Q620 540 606 540 H394 Q380 540 380 526 V114 Q380 100 394 100 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M418 180 H582 Q600 180 600 198 V252 Q600 270 582 270 H418 Q400 270 400 252 V198 Q400 180 418 180 Z\" fill=\"#FFFFFF\"/><path d=\"M418 180 H582 Q600 180 600 198 V252 Q600 270 582 270 H418 Q400 270 400 252 V198 Q400 180 418 180 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M402 150 a18 18 0 1 0 36 0 a18 18 0 1 0 -36 0 Z\" fill=\"#FFDCC4\"/><path d=\"M402 150 a18 18 0 1 0 36 0 a18 18 0 1 0 -36 0 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M402 146 Q404 128 420 128 Q436 128 438 144 Q420 138 402 146 Z\" fill=\"#3B3633\"/><path d=\"M402 146 Q404 128 420 128 Q436 128 438 144 Q420 138 402 146 Z\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><text x=\"448\" y=\"156\" font-family=\"PingFang TC, Microsoft JhengHei, sans-serif\" font-size=\"20\" font-weight=\"bold\" fill=\"#3a3a3a\" text-anchor=\"start\">舅舅</text><text x=\"500\" y=\"234\" font-family=\"PingFang TC, Microsoft JhengHei, sans-serif\" font-size=\"26\" font-weight=\"bold\" fill=\"#3a3a3a\" text-anchor=\"middle\">昨天謝謝你。</text><text x=\"500\" y=\"330\" font-family=\"PingFang TC, Microsoft JhengHei, sans-serif\" font-size=\"16\" font-weight=\"normal\" fill=\"#8A8A8A\" text-anchor=\"middle\">早上 8:03</text>","bg":["#FBEFD9","#FBEFD9"]},"icons":{"key":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0idzIwMCIgZmlsdGVyVW5pdHM9InVzZXJTcGFjZU9uVXNlIiB4PSItMjAiIHk9Ii0yMCIgd2lkdGg9IjIwMCIgaGVpZ2h0PSIyMDAiPjxmZVR1cmJ1bGVuY2UgdHlwZT0iZnJhY3RhbE5vaXNlIiBiYXNlRnJlcXVlbmN5PSIwLjAyMiIgbnVtT2N0YXZlcz0iMiIgc2VlZD0iNTEiIHJlc3VsdD0ibiIvPjxmZURpc3BsYWNlbWVudE1hcCBpbj0iU291cmNlR3JhcGhpYyIgaW4yPSJuIiBzY2FsZT0iNCIgeENoYW5uZWxTZWxlY3Rvcj0iUiIgeUNoYW5uZWxTZWxlY3Rvcj0iRyIvPjwvZmlsdGVyPjwvZGVmcz48ZyBmaWx0ZXI9InVybCgjdzIwMCkiPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDcwIDg2KSByb3RhdGUoLTEwKSBzY2FsZSgxLjA1KSI+PHBhdGggZD0iTS04IC00MCBIMTAgUTMyIC00MCAzMiAtMTggVjIwIFEzMiA0MiAxMCA0MiBILTggUS0zMCA0MiAtMzAgMjAgVi0xOCBRLTMwIC00MCAtOCAtNDAgWiIgZmlsbD0iIzRBNEY1NyIvPjxwYXRoIGQ9Ik0tOCAtNDAgSDEwIFEzMiAtNDAgMzIgLTE4IFYyMCBRMzIgNDIgMTAgNDIgSC04IFEtMzAgNDIgLTMwIDIwIFYtMTggUS0zMCAtNDAgLTggLTQwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI2IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNLTkgLTE0IGExMCAxMCAwIDEgMCAyMCAwIGExMCAxMCAwIDEgMCAtMjAgMCBaIiBmaWxsPSIjOEZBM0I4Ii8+PHBhdGggZD0iTS05IC0xNCBhMTAgMTAgMCAxIDAgMjAgMCBhMTAgMTAgMCAxIDAgLTIwIDAgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0tOSA4IEgxMSBRMTYgOCAxNiAxMyBWMTcgUTE2IDIyIDExIDIyIEgtOSBRLTE0IDIyIC0xNCAxNyBWMTMgUS0xNCA4IC05IDggWiIgZmlsbD0iIzhGQTNCOCIvPjxwYXRoIGQ9Ik0tOSA4IEgxMSBRMTYgOCAxNiAxMyBWMTcgUTE2IDIyIDExIDIyIEgtOSBRLTE0IDIyIC0xNCAxNyBWMTMgUS0xNCA4IC05IDggWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0zMiAtMTggTDgwIC0xOCBNNjYgLTE4IFYtNCBNNzYgLTE4IFYtOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOUFBM0FEIiBzdHJva2Utd2lkdGg9IjkiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0tNDMgLTQwIGExMyAxMyAwIDEgMCAyNiAwIGExMyAxMyAwIDEgMCAtMjYgMCBaIiBmaWxsPSJub25lIi8+PHBhdGggZD0iTS00MyAtNDAgYTEzIDEzIDAgMSAwIDI2IDAgYTEzIDEzIDAgMSAwIC0yNiAwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI2IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L2c+PC9nPjwvc3ZnPg==","cup":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0idzIwMSIgZmlsdGVyVW5pdHM9InVzZXJTcGFjZU9uVXNlIiB4PSItMjAiIHk9Ii0yMCIgd2lkdGg9IjIwMCIgaGVpZ2h0PSIyMDAiPjxmZVR1cmJ1bGVuY2UgdHlwZT0iZnJhY3RhbE5vaXNlIiBiYXNlRnJlcXVlbmN5PSIwLjAyMiIgbnVtT2N0YXZlcz0iMiIgc2VlZD0iNTIiIHJlc3VsdD0ibiIvPjxmZURpc3BsYWNlbWVudE1hcCBpbj0iU291cmNlR3JhcGhpYyIgaW4yPSJuIiBzY2FsZT0iNCIgeENoYW5uZWxTZWxlY3Rvcj0iUiIgeUNoYW5uZWxTZWxlY3Rvcj0iRyIvPjwvZmlsdGVyPjwvZGVmcz48ZyBmaWx0ZXI9InVybCgjdzIwMSkiPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDgwIDEzNikgcm90YXRlKDApIHNjYWxlKDIpIj48cGF0aCBkPSJNLTE1IDAgTC0xOCAtNDggTDE4IC00OCBMMTUgMCBaIiBmaWxsPSIjRDlEOUQ5IiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2IDYpIi8+PHBhdGggZD0iTS0xNSAwIEwtMTggLTQ4IEwxOCAtNDggTDE1IDAgWiIgZmlsbD0iI0VBRjRGQSIvPjxwYXRoIGQ9Ik0tMTUgMCBMLTE4IC00OCBMMTggLTQ4IEwxNSAwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNLTE0IC00IEwtMTYgLTM2IEwxNiAtMzYgTDE0IC00IFoiIGZpbGw9IiNGMkMxNEUiLz48cGF0aCBkPSJNLTE0IC00IEwtMTYgLTM2IEwxNiAtMzYgTDE0IC00IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNLTE0IC0zOCBIMTQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L2c+PC9nPjwvc3ZnPg==","soda":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0idzIwMiIgZmlsdGVyVW5pdHM9InVzZXJTcGFjZU9uVXNlIiB4PSItMjAiIHk9Ii0yMCIgd2lkdGg9IjIwMCIgaGVpZ2h0PSIyMDAiPjxmZVR1cmJ1bGVuY2UgdHlwZT0iZnJhY3RhbE5vaXNlIiBiYXNlRnJlcXVlbmN5PSIwLjAyMiIgbnVtT2N0YXZlcz0iMiIgc2VlZD0iNTMiIHJlc3VsdD0ibiIvPjxmZURpc3BsYWNlbWVudE1hcCBpbj0iU291cmNlR3JhcGhpYyIgaW4yPSJuIiBzY2FsZT0iNCIgeENoYW5uZWxTZWxlY3Rvcj0iUiIgeUNoYW5uZWxTZWxlY3Rvcj0iRyIvPjwvZmlsdGVyPjwvZGVmcz48ZyBmaWx0ZXI9InVybCgjdzIwMikiPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDY0IDE0Nikgcm90YXRlKDApIHNjYWxlKDEuMSkiPjxwYXRoIGQ9Ik0tMTYgMCBMLTE2IC03MCBRLTE2IC04NiAtNyAtOTQgTC03IC0xMTIgTDcgLTExMiBMNyAtOTQgUTE2IC04NiAxNiAtNzAgTDE2IDAgWiIgZmlsbD0iI0Q5RDlEOSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNiA2KSIvPjxwYXRoIGQ9Ik0tMTYgMCBMLTE2IC03MCBRLTE2IC04NiAtNyAtOTQgTC03IC0xMTIgTDcgLTExMiBMNyAtOTQgUTE2IC04NiAxNiAtNzAgTDE2IDAgWiIgZmlsbD0iIzdEQkI4QSIvPjxwYXRoIGQ9Ik0tMTYgMCBMLTE2IC03MCBRLTE2IC04NiAtNyAtOTQgTC03IC0xMTIgTDcgLTExMiBMNyAtOTQgUTE2IC04NiAxNiAtNzAgTDE2IDAgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0tMTQgLTYwIEgxNCBRMTYgLTYwIDE2IC01OCBWLTM4IFExNiAtMzYgMTQgLTM2IEgtMTQgUS0xNiAtMzYgLTE2IC0zOCBWLTU4IFEtMTYgLTYwIC0xNCAtNjAgWiIgZmlsbD0iI0ZGRkZGRiIvPjxwYXRoIGQ9Ik0tMTQgLTYwIEgxNCBRMTYgLTYwIDE2IC01OCBWLTM4IFExNiAtMzYgMTQgLTM2IEgtMTQgUS0xNiAtMzYgLTE2IC0zOCBWLTU4IFEtMTYgLTYwIC0xNCAtNjAgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0tNSAtMTIwIEg1IFE4IC0xMjAgOCAtMTE3IFYtMTE0IFE4IC0xMTEgNSAtMTExIEgtNSBRLTggLTExMSAtOCAtMTE0IFYtMTE3IFEtOCAtMTIwIC01IC0xMjAgWiIgZmlsbD0iI0U4MjIyQSIvPjxwYXRoIGQ9Ik0tNSAtMTIwIEg1IFE4IC0xMjAgOCAtMTE3IFYtMTE0IFE4IC0xMTEgNSAtMTExIEgtNSBRLTggLTExMSAtOCAtMTE0IFYtMTE3IFEtOCAtMTIwIC01IC0xMjAgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxjaXJjbGUgY3g9Ii01IiBjeT0iLTE2IiByPSIzIiBmaWxsPSIjRkZGRkZGIi8+PGNpcmNsZSBjeD0iNCIgY3k9Ii0yNiIgcj0iMi41IiBmaWxsPSIjRkZGRkZGIi8+PC9nPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDExNiAxNDYpIHJvdGF0ZSgwKSBzY2FsZSgxLjEpIj48cGF0aCBkPSJNLTE1IDAgTC0xOCAtNDggTDE4IC00OCBMMTUgMCBaIiBmaWxsPSIjRDlEOUQ5IiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2IDYpIi8+PHBhdGggZD0iTS0xNSAwIEwtMTggLTQ4IEwxOCAtNDggTDE1IDAgWiIgZmlsbD0iI0VBRjRGQSIvPjxwYXRoIGQ9Ik0tMTUgMCBMLTE4IC00OCBMMTggLTQ4IEwxNSAwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNLTE0IC00IEwtMTYgLTM2IEwxNiAtMzYgTDE0IC00IFoiIGZpbGw9IiNDRkVGQzYiLz48cGF0aCBkPSJNLTE0IC00IEwtMTYgLTM2IEwxNiAtMzYgTDE0IC00IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNLTE0IC0zOCBIMTQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L2c+PC9nPjwvc3ZnPg==","phone":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0idzIwMyIgZmlsdGVyVW5pdHM9InVzZXJTcGFjZU9uVXNlIiB4PSItMjAiIHk9Ii0yMCIgd2lkdGg9IjIwMCIgaGVpZ2h0PSIyMDAiPjxmZVR1cmJ1bGVuY2UgdHlwZT0iZnJhY3RhbE5vaXNlIiBiYXNlRnJlcXVlbmN5PSIwLjAyMiIgbnVtT2N0YXZlcz0iMiIgc2VlZD0iNTQiIHJlc3VsdD0ibiIvPjxmZURpc3BsYWNlbWVudE1hcCBpbj0iU291cmNlR3JhcGhpYyIgaW4yPSJuIiBzY2FsZT0iNCIgeENoYW5uZWxTZWxlY3Rvcj0iUiIgeUNoYW5uZWxTZWxlY3Rvcj0iRyIvPjwvZmlsdGVyPjwvZGVmcz48ZyBmaWx0ZXI9InVybCgjdzIwMykiPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDgwIDg0KSByb3RhdGUoMCkgc2NhbGUoMi40KSI+PHBhdGggZD0iTS0yNCAtMTYgTDIyIC0yMiBMMjYgOCBMLTIwIDE0IFoiIGZpbGw9IiM0QTRGNTciLz48cGF0aCBkPSJNLTI0IC0xNiBMMjIgLTIyIEwyNiA4IEwtMjAgMTQgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0tMTggLTEyIEwxNyAtMTcgTDIwIDQgTC0xNSA5IFoiIGZpbGw9IiNCRkRERjUiLz48cGF0aCBkPSJNLTE4IC0xMiBMMTcgLTE3IEwyMCA0IEwtMTUgOSBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L2c+PC9nPjwvc3ZnPg==","invite":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0idzIwNCIgZmlsdGVyVW5pdHM9InVzZXJTcGFjZU9uVXNlIiB4PSItMjAiIHk9Ii0yMCIgd2lkdGg9IjIwMCIgaGVpZ2h0PSIyMDAiPjxmZVR1cmJ1bGVuY2UgdHlwZT0iZnJhY3RhbE5vaXNlIiBiYXNlRnJlcXVlbmN5PSIwLjAyMiIgbnVtT2N0YXZlcz0iMiIgc2VlZD0iNTUiIHJlc3VsdD0ibiIvPjxmZURpc3BsYWNlbWVudE1hcCBpbj0iU291cmNlR3JhcGhpYyIgaW4yPSJuIiBzY2FsZT0iNCIgeENoYW5uZWxTZWxlY3Rvcj0iUiIgeUNoYW5uZWxTZWxlY3Rvcj0iRyIvPjwvZmlsdGVyPjwvZGVmcz48ZyBmaWx0ZXI9InVybCgjdzIwNCkiPjxwYXRoIGQ9Ik0zNiAzMCBIMTI0IFExMzAgMzAgMTMwIDM2IFYxMjggUTEzMCAxMzQgMTI0IDEzNCBIMzYgUTMwIDEzNCAzMCAxMjggVjM2IFEzMCAzMCAzNiAzMCBaIiBmaWxsPSIjRDlEOUQ5IiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2IDYpIi8+PHBhdGggZD0iTTM2IDMwIEgxMjQgUTEzMCAzMCAxMzAgMzYgVjEyOCBRMTMwIDEzNCAxMjQgMTM0IEgzNiBRMzAgMTM0IDMwIDEyOCBWMzYgUTMwIDMwIDM2IDMwIFoiIGZpbGw9IiNEOTNBM0EiLz48cGF0aCBkPSJNMzYgMzAgSDEyNCBRMTMwIDMwIDEzMCAzNiBWMTI4IFExMzAgMTM0IDEyNCAxMzQgSDM2IFEzMCAxMzQgMzAgMTI4IFYzNiBRMzAgMzAgMzYgMzAgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0zOCA0MCBIMTIyIiBmaWxsPSJub25lIiBzdHJva2U9IiNGMkMxNEUiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9nPjx0ZXh0IHg9IjgwIiB5PSIxMDgiIGZvbnQtZmFtaWx5PSJQaW5nRmFuZyBUQywgTWljcm9zb2Z0IEpoZW5nSGVpLCBzYW5zLXNlcmlmIiBmb250LXNpemU9IjYyIiBmb250LXdlaWdodD0iYm9sZCIgZmlsbD0iI0YyQzE0RSIgdGV4dC1hbmNob3I9Im1pZGRsZSI+5ZuNPC90ZXh0Pjwvc3ZnPg==","cousin":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0idzIwNSIgZmlsdGVyVW5pdHM9InVzZXJTcGFjZU9uVXNlIiB4PSItMjAiIHk9Ii0yMCIgd2lkdGg9IjIwMCIgaGVpZ2h0PSIyMDAiPjxmZVR1cmJ1bGVuY2UgdHlwZT0iZnJhY3RhbE5vaXNlIiBiYXNlRnJlcXVlbmN5PSIwLjAyMiIgbnVtT2N0YXZlcz0iMiIgc2VlZD0iNTYiIHJlc3VsdD0ibiIvPjxmZURpc3BsYWNlbWVudE1hcCBpbj0iU291cmNlR3JhcGhpYyIgaW4yPSJuIiBzY2FsZT0iNCIgeENoYW5uZWxTZWxlY3Rvcj0iUiIgeUNoYW5uZWxTZWxlY3Rvcj0iRyIvPjwvZmlsdGVyPjwvZGVmcz48ZyBmaWx0ZXI9InVybCgjdzIwNSkiPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDgwIDY0KSByb3RhdGUoMCkgc2NhbGUoMC42MikiPjxwYXRoIGQ9Ik0tNTAgMCBRLTU4IC01OCAwIC01OCBRNTggLTU4IDUwIDAgTDU4IDcyIFE0MCA4MCAzMCA2NCBMLTMwIDY0IFEtNDAgODAgLTU4IDcyIFoiIGZpbGw9IiMzQjM2MzMiLz48cGF0aCBkPSJNLTUwIDAgUS01OCAtNTggMCAtNTggUTU4IC01OCA1MCAwIEw1OCA3MiBRNDAgODAgMzAgNjQgTC0zMCA2NCBRLTQwIDgwIC01OCA3MiBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTS03OCAxNTAgUS03NiA4MCAtMjYgNjYgTDI2IDY2IFE3NiA4MCA3OCAxNTAgTDc4IDIyMCBMLTc4IDIyMCBaIiBmaWxsPSIjRDlEOUQ5IiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg3IDcpIi8+PHBhdGggZD0iTS03OCAxNTAgUS03NiA4MCAtMjYgNjYgTDI2IDY2IFE3NiA4MCA3OCAxNTAgTDc4IDIyMCBMLTc4IDIyMCBaIiBmaWxsPSIjQzlFQkNGIi8+PHBhdGggZD0iTS03OCAxNTAgUS03NiA4MCAtMjYgNjYgTDI2IDY2IFE3NiA4MCA3OCAxNTAgTDc4IDIyMCBMLTc4IDIyMCBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTS0yNiA2NiBRMCA4NCAyNiA2NiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0tNDggMCBhNDggNDggMCAxIDAgOTYgMCBhNDggNDggMCAxIDAgLTk2IDAgWiIgZmlsbD0iI0Q5RDlEOSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNSA1KSIvPjxwYXRoIGQ9Ik0tNDggMCBhNDggNDggMCAxIDAgOTYgMCBhNDggNDggMCAxIDAgLTk2IDAgWiIgZmlsbD0iI0ZGRENDNCIvPjxwYXRoIGQ9Ik0tNDggMCBhNDggNDggMCAxIDAgOTYgMCBhNDggNDggMCAxIDAgLTk2IDAgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0tNDggLTQgUS00NiAtNTAgMCAtNTIgUTQ0IC01MCA0OCAtNiBRMjQgLTM0IC00IC0zMCBRLTMwIC0yOCAtNDggLTQgWiIgZmlsbD0iIzNCMzYzMyIvPjxwYXRoIGQ9Ik0tNDggLTQgUS00NiAtNTAgMCAtNTIgUTQ0IC01MCA0OCAtNiBRMjQgLTM0IC00IC0zMCBRLTMwIC0yOCAtNDggLTQgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxnIG9wYWNpdHk9IjAuNCI+PHBhdGggZD0iTS0zNyAxMCBhMTEgNyAwIDEgMCAyMiAwIGExMSA3IDAgMSAwIC0yMiAwIFoiIGZpbGw9IiNGNEEwQTAiLz48cGF0aCBkPSJNLTM3IDEwIGExMSA3IDAgMSAwIDIyIDAgYTExIDcgMCAxIDAgLTIyIDAgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xNSAxMCBhMTEgNyAwIDEgMCAyMiAwIGExMSA3IDAgMSAwIC0yMiAwIFoiIGZpbGw9IiNGNEEwQTAiLz48cGF0aCBkPSJNMTUgMTAgYTExIDcgMCAxIDAgMjIgMCBhMTEgNyAwIDEgMCAtMjIgMCBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9nPjxnIGlkPSJ4LWNhbG0iIGNsYXNzPSJmeCI+PGNpcmNsZSBjeD0iLTE0IiBjeT0iLTQiIHI9IjQuNSIgZmlsbD0iIzNhM2EzYSIvPjxjaXJjbGUgY3g9IjE0IiBjeT0iLTQiIHI9IjQuNSIgZmlsbD0iIzNhM2EzYSIvPjxwYXRoIGQ9Ik0tMTAgMTYgUTAgMjQgMTAgMTYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI0LjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvZz48L2c+PC9nPjwvc3ZnPg==","taxi":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0idzIwNiIgZmlsdGVyVW5pdHM9InVzZXJTcGFjZU9uVXNlIiB4PSItMjAiIHk9Ii0yMCIgd2lkdGg9IjIwMCIgaGVpZ2h0PSIyMDAiPjxmZVR1cmJ1bGVuY2UgdHlwZT0iZnJhY3RhbE5vaXNlIiBiYXNlRnJlcXVlbmN5PSIwLjAyMiIgbnVtT2N0YXZlcz0iMiIgc2VlZD0iNTciIHJlc3VsdD0ibiIvPjxmZURpc3BsYWNlbWVudE1hcCBpbj0iU291cmNlR3JhcGhpYyIgaW4yPSJuIiBzY2FsZT0iNCIgeENoYW5uZWxTZWxlY3Rvcj0iUiIgeUNoYW5uZWxTZWxlY3Rvcj0iRyIvPjwvZmlsdGVyPjwvZGVmcz48ZyBmaWx0ZXI9InVybCgjdzIwNikiPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDgwIDEwMCkgcm90YXRlKDApIHNjYWxlKDAuNDgpIj48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIDApIHJvdGF0ZSgwKSBzY2FsZSgxKSI+PHBhdGggZD0iTS0xNTAgNDAgTC0xNTAgMiBRLTE0NiAtMTYgLTEyMiAtMjAgTC04NCAtNjAgUS03NCAtNzAgLTU2IC03MCBMNTYgLTcwIFE3NCAtNzAgODYgLTU4IEwxMTggLTIwIFExNDYgLTE2IDE1MCA0IEwxNTAgNDAgWiIgZmlsbD0iI0Q5RDlEOSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNiA2KSIvPjxwYXRoIGQ9Ik0tMTUwIDQwIEwtMTUwIDIgUS0xNDYgLTE2IC0xMjIgLTIwIEwtODQgLTYwIFEtNzQgLTcwIC01NiAtNzAgTDU2IC03MCBRNzQgLTcwIDg2IC01OCBMMTE4IC0yMCBRMTQ2IC0xNiAxNTAgNCBMMTUwIDQwIFoiIGZpbGw9IiNGRkUzOEEiLz48cGF0aCBkPSJNLTE1MCA0MCBMLTE1MCAyIFEtMTQ2IC0xNiAtMTIyIC0yMCBMLTg0IC02MCBRLTc0IC03MCAtNTYgLTcwIEw1NiAtNzAgUTc0IC03MCA4NiAtNTggTDExOCAtMjAgUTE0NiAtMTYgMTUwIDQgTDE1MCA0MCBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTS03NiAtMjIgTC01OCAtNTQgTC02IC01NCBMLTYgLTIyIFoiIGZpbGw9IiNCRkRERjUiLz48cGF0aCBkPSJNLTc2IC0yMiBMLTU4IC01NCBMLTYgLTU0IEwtNiAtMjIgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjMuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTYgLTIyIEw2IC01NCBMNTIgLTU0IEw4NCAtMjIgWiIgZmlsbD0iI0JGRERGNSIvPjxwYXRoIGQ9Ik02IC0yMiBMNiAtNTQgTDUyIC01NCBMODQgLTIyIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIzLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0tMTE4IDQ0IGEyNiAyNiAwIDEgMCA1MiAwIGEyNiAyNiAwIDEgMCAtNTIgMCBaIiBmaWxsPSIjRTRFNEU0Ii8+PHBhdGggZD0iTS0xMTggNDQgYTI2IDI2IDAgMSAwIDUyIDAgYTI2IDI2IDAgMSAwIC01MiAwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNNjYgNDQgYTI2IDI2IDAgMSAwIDUyIDAgYTI2IDI2IDAgMSAwIC01MiAwIFoiIGZpbGw9IiNFNEU0RTQiLz48cGF0aCBkPSJNNjYgNDQgYTI2IDI2IDAgMSAwIDUyIDAgYTI2IDI2IDAgMSAwIC01MiAwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48Y2lyY2xlIGN4PSItOTIiIGN5PSI0NCIgcj0iNiIgZmlsbD0iIzNhM2EzYSIvPjxjaXJjbGUgY3g9IjkyIiBjeT0iNDQiIHI9IjYiIGZpbGw9IiMzYTNhM2EiLz48L2c+PC9nPjxwYXRoIGQ9Ik02NyA1MCBIOTMgUTk2IDUwIDk2IDUzIFY1OSBROTYgNjIgOTMgNjIgSDY3IFE2NCA2MiA2NCA1OSBWNTMgUTY0IDUwIDY3IDUwIFoiIGZpbGw9IiNGRkZGRkYiLz48cGF0aCBkPSJNNjcgNTAgSDkzIFE5NiA1MCA5NiA1MyBWNTkgUTk2IDYyIDkzIDYyIEg2NyBRNjQgNjIgNjQgNTkgVjUzIFE2NCA1MCA2NyA1MCBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9nPjwvc3ZnPg==","aunt":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0idzIwNyIgZmlsdGVyVW5pdHM9InVzZXJTcGFjZU9uVXNlIiB4PSItMjAiIHk9Ii0yMCIgd2lkdGg9IjIwMCIgaGVpZ2h0PSIyMDAiPjxmZVR1cmJ1bGVuY2UgdHlwZT0iZnJhY3RhbE5vaXNlIiBiYXNlRnJlcXVlbmN5PSIwLjAyMiIgbnVtT2N0YXZlcz0iMiIgc2VlZD0iNTgiIHJlc3VsdD0ibiIvPjxmZURpc3BsYWNlbWVudE1hcCBpbj0iU291cmNlR3JhcGhpYyIgaW4yPSJuIiBzY2FsZT0iNCIgeENoYW5uZWxTZWxlY3Rvcj0iUiIgeUNoYW5uZWxTZWxlY3Rvcj0iRyIvPjwvZmlsdGVyPjwvZGVmcz48ZyBmaWx0ZXI9InVybCgjdzIwNykiPjxwYXRoIGQ9Ik0yNCAxNDAgTDI0IDc0IEw4MCAzMCBMMTM2IDc0IEwxMzYgMTQwIFoiIGZpbGw9IiNEOUQ5RDkiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDYgNikiLz48cGF0aCBkPSJNMjQgMTQwIEwyNCA3NCBMODAgMzAgTDEzNiA3NCBMMTM2IDE0MCBaIiBmaWxsPSIjRjdFMUQ2Ii8+PHBhdGggZD0iTTI0IDE0MCBMMjQgNzQgTDgwIDMwIEwxMzYgNzQgTDEzNiAxNDAgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik00OSA4NCBINzcgUTgwIDg0IDgwIDg3IFYxMTEgUTgwIDExNCA3NyAxMTQgSDQ5IFE0NiAxMTQgNDYgMTExIFY4NyBRNDYgODQgNDkgODQgWiIgZmlsbD0iI0ZGRDk2NiIvPjxwYXRoIGQ9Ik00OSA4NCBINzcgUTgwIDg0IDgwIDg3IFYxMTEgUTgwIDExNCA3NyAxMTQgSDQ5IFE0NiAxMTQgNDYgMTExIFY4NyBRNDYgODQgNDkgODQgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjMuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTk1IDkyIEgxMTUgUTExOCA5MiAxMTggOTUgVjEzNyBRMTE4IDE0MCAxMTUgMTQwIEg5NSBROTIgMTQwIDkyIDEzNyBWOTUgUTkyIDkyIDk1IDkyIFoiIGZpbGw9IiNCMDdBNEYiLz48cGF0aCBkPSJNOTUgOTIgSDExNSBRMTE4IDkyIDExOCA5NSBWMTM3IFExMTggMTQwIDExNSAxNDAgSDk1IFE5MiAxNDAgOTIgMTM3IFY5NSBROTIgOTIgOTUgOTIgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjMuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9nPjwvc3ZnPg==","slow":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0idzIwOCIgZmlsdGVyVW5pdHM9InVzZXJTcGFjZU9uVXNlIiB4PSItMjAiIHk9Ii0yMCIgd2lkdGg9IjIwMCIgaGVpZ2h0PSIyMDAiPjxmZVR1cmJ1bGVuY2UgdHlwZT0iZnJhY3RhbE5vaXNlIiBiYXNlRnJlcXVlbmN5PSIwLjAyMiIgbnVtT2N0YXZlcz0iMiIgc2VlZD0iNTkiIHJlc3VsdD0ibiIvPjxmZURpc3BsYWNlbWVudE1hcCBpbj0iU291cmNlR3JhcGhpYyIgaW4yPSJuIiBzY2FsZT0iNCIgeENoYW5uZWxTZWxlY3Rvcj0iUiIgeUNoYW5uZWxTZWxlY3Rvcj0iRyIvPjwvZmlsdGVyPjwvZGVmcz48ZyBmaWx0ZXI9InVybCgjdzIwOCkiPjxwYXRoIGQ9Ik0yMCAxMjAgUTYwIDYwIDgwIDkwIFExMDAgMTIwIDE0MCA1MCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjQkZCRkJGIiBzdHJva2Utd2lkdGg9IjEyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMjAgMTIwIFE2MCA2MCA4MCA5MCBRMTAwIDEyMCAxNDAgNTAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L2c+PC9zdmc+","grandma":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0idzIwOSIgZmlsdGVyVW5pdHM9InVzZXJTcGFjZU9uVXNlIiB4PSItMjAiIHk9Ii0yMCIgd2lkdGg9IjIwMCIgaGVpZ2h0PSIyMDAiPjxmZVR1cmJ1bGVuY2UgdHlwZT0iZnJhY3RhbE5vaXNlIiBiYXNlRnJlcXVlbmN5PSIwLjAyMiIgbnVtT2N0YXZlcz0iMiIgc2VlZD0iNjAiIHJlc3VsdD0ibiIvPjxmZURpc3BsYWNlbWVudE1hcCBpbj0iU291cmNlR3JhcGhpYyIgaW4yPSJuIiBzY2FsZT0iNCIgeENoYW5uZWxTZWxlY3Rvcj0iUiIgeUNoYW5uZWxTZWxlY3Rvcj0iRyIvPjwvZmlsdGVyPjwvZGVmcz48ZyBmaWx0ZXI9InVybCgjdzIwOSkiPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDgwIDY2KSByb3RhdGUoMCkgc2NhbGUoMC42MikiPjxwYXRoIGQ9Ik0tODAgMTUwIFEtNzggODAgLTI4IDY2IEwyOCA2NiBRNzggODAgODAgMTUwIEw4MCAyMjAgTC04MCAyMjAgWiIgZmlsbD0iI0Q5RDlEOSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNyA3KSIvPjxwYXRoIGQ9Ik0tODAgMTUwIFEtNzggODAgLTI4IDY2IEwyOCA2NiBRNzggODAgODAgMTUwIEw4MCAyMjAgTC04MCAyMjAgWiIgZmlsbD0iI0Q5QzlFRSIvPjxwYXRoIGQ9Ik0tODAgMTUwIFEtNzggODAgLTI4IDY2IEwyOCA2NiBRNzggODAgODAgMTUwIEw4MCAyMjAgTC04MCAyMjAgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0tMTAgNzAgVjIwMCBNMTAgNzAgVjIwMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjQTk4RkQwIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxjaXJjbGUgY3g9Ii0yMiIgY3k9IjExMCIgcj0iNCIgZmlsbD0iIzNhM2EzYSIvPjxjaXJjbGUgY3g9Ii0yMiIgY3k9IjE0MCIgcj0iNCIgZmlsbD0iIzNhM2EzYSIvPjxwYXRoIGQ9Ik0tMjAgLTU4IGEyMCAyMCAwIDEgMCA0MCAwIGEyMCAyMCAwIDEgMCAtNDAgMCBaIiBmaWxsPSIjRDZENkQ2Ii8+PHBhdGggZD0iTS0yMCAtNTggYTIwIDIwIDAgMSAwIDQwIDAgYTIwIDIwIDAgMSAwIC00MCAwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNLTUwIDAgYTUwIDUwIDAgMSAwIDEwMCAwIGE1MCA1MCAwIDEgMCAtMTAwIDAgWiIgZmlsbD0iI0Q5RDlEOSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNSA1KSIvPjxwYXRoIGQ9Ik0tNTAgMCBhNTAgNTAgMCAxIDAgMTAwIDAgYTUwIDUwIDAgMSAwIC0xMDAgMCBaIiBmaWxsPSIjRkZEQ0M0Ii8+PHBhdGggZD0iTS01MCAwIGE1MCA1MCAwIDEgMCAxMDAgMCBhNTAgNTAgMCAxIDAgLTEwMCAwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNLTUwIC02IFEtNTIgLTUyIDAgLTU0IFE1MiAtNTIgNTAgLTYgUTQyIC0zNCAwIC0zNiBRLTQyIC0zNCAtNTAgLTYgWiIgZmlsbD0iI0Q2RDZENiIvPjxwYXRoIGQ9Ik0tNTAgLTYgUS01MiAtNTIgMCAtNTQgUTUyIC01MiA1MCAtNiBRNDIgLTM0IDAgLTM2IFEtNDIgLTM0IC01MCAtNiBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTS0yNyAtNSBhMTIgMTIgMCAxIDAgMjQgMCBhMTIgMTIgMCAxIDAgLTI0IDAgWk0zIC01IGExMiAxMiAwIDEgMCAyNCAwIGExMiAxMiAwIDEgMCAtMjQgMCBaIE0tMyAtNSBIMyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxnIG9wYWNpdHk9IjAuNDUiPjxwYXRoIGQ9Ik0tMzcgMTAgYTExIDcgMCAxIDAgMjIgMCBhMTEgNyAwIDEgMCAtMjIgMCBaIiBmaWxsPSIjRjRBMEEwIi8+PHBhdGggZD0iTS0zNyAxMCBhMTEgNyAwIDEgMCAyMiAwIGExMSA3IDAgMSAwIC0yMiAwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIwIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMTUgMTAgYTExIDcgMCAxIDAgMjIgMCBhMTEgNyAwIDEgMCAtMjIgMCBaIiBmaWxsPSIjRjRBMEEwIi8+PHBhdGggZD0iTTE1IDEwIGExMSA3IDAgMSAwIDIyIDAgYTExIDcgMCAxIDAgLTIyIDAgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvZz48ZyBpZD0iYS13b3JyeSIgY2xhc3M9ImZ4Ij48cGF0aCBkPSJNLTIyIC0yMCBRLTE0IC0xNiAtNiAtMjAgTTYgLTIwIFExNCAtMTYgMjIgLTIwIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48Y2lyY2xlIGN4PSItMTQiIGN5PSItNiIgcj0iNCIgZmlsbD0iIzNhM2EzYSIvPjxjaXJjbGUgY3g9IjE0IiBjeT0iLTYiIHI9IjQiIGZpbGw9IiMzYTNhM2EiLz48cGF0aCBkPSJNLTEwIDIwIFEwIDE1IDEwIDIwIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9nPjxnIGlkPSJhLWdzbWlsZSIgY2xhc3M9ImZ4IiBzdHlsZT0iZGlzcGxheTpub25lIj48cGF0aCBkPSJNLTIwIC02IFEtMTQgLTExIC04IC02IE04IC02IFExNCAtMTEgMjAgLTYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNLTEyIDE2IFEwIDI2IDEyIDE2IiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iNC41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L2c+PC9nPjwvZz48L3N2Zz4=","uncle":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0idzIxMCIgZmlsdGVyVW5pdHM9InVzZXJTcGFjZU9uVXNlIiB4PSItMjAiIHk9Ii0yMCIgd2lkdGg9IjIwMCIgaGVpZ2h0PSIyMDAiPjxmZVR1cmJ1bGVuY2UgdHlwZT0iZnJhY3RhbE5vaXNlIiBiYXNlRnJlcXVlbmN5PSIwLjAyMiIgbnVtT2N0YXZlcz0iMiIgc2VlZD0iNjEiIHJlc3VsdD0ibiIvPjxmZURpc3BsYWNlbWVudE1hcCBpbj0iU291cmNlR3JhcGhpYyIgaW4yPSJuIiBzY2FsZT0iNCIgeENoYW5uZWxTZWxlY3Rvcj0iUiIgeUNoYW5uZWxTZWxlY3Rvcj0iRyIvPjwvZmlsdGVyPjwvZGVmcz48ZyBmaWx0ZXI9InVybCgjdzIxMCkiPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDgwIDY2KSByb3RhdGUoMCkgc2NhbGUoMC42KSI+PHBhdGggZD0iTS04NiAxNTAgUS04NCA3NiAtMzAgNjIgTDMwIDYyIFE4NCA3NiA4NiAxNTAgTDg2IDIyMCBMLTg2IDIyMCBaIiBmaWxsPSIjRDlEOUQ5IiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg3IDcpIi8+PHBhdGggZD0iTS04NiAxNTAgUS04NCA3NiAtMzAgNjIgTDMwIDYyIFE4NCA3NiA4NiAxNTAgTDg2IDIyMCBMLTg2IDIyMCBaIiBmaWxsPSIjOURDM0VBIi8+PHBhdGggZD0iTS04NiAxNTAgUS04NCA3NiAtMzAgNjIgTDMwIDYyIFE4NCA3NiA4NiAxNTAgTDg2IDIyMCBMLTg2IDIyMCBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTS0xOCA2MiBMMCA5MiBMMTggNjIgWiIgZmlsbD0iI0ZGRkZGRiIvPjxwYXRoIGQ9Ik0tMTggNjIgTDAgOTIgTDE4IDYyIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIzLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0wIDkyIFYyMDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzZGOTVDNyIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNLTU0IDAgYTU0IDU0IDAgMSAwIDEwOCAwIGE1NCA1NCAwIDEgMCAtMTA4IDAgWiIgZmlsbD0iI0Q5RDlEOSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNSA1KSIvPjxwYXRoIGQ9Ik0tNTQgMCBhNTQgNTQgMCAxIDAgMTA4IDAgYTU0IDU0IDAgMSAwIC0xMDggMCBaIiBmaWxsPSIjRkZEQ0M0Ii8+PHBhdGggZD0iTS01NCAwIGE1NCA1NCAwIDEgMCAxMDggMCBhNTQgNTQgMCAxIDAgLTEwOCAwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNLTUyIC0xMiBRLTU0IC01OCAtNiAtNjAgUTQ0IC02MiA1MiAtMTggUTQwIC00MCA2IC00MCBRLTMwIC00MiAtNTIgLTEyIFoiIGZpbGw9IiMzQjM2MzMiLz48cGF0aCBkPSJNLTUyIC0xMiBRLTU0IC01OCAtNiAtNjAgUTQ0IC02MiA1MiAtMTggUTQwIC00MCA2IC00MCBRLTMwIC00MiAtNTIgLTEyIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNLTYzIDQgYTcgMTIgMCAxIDAgMTQgMCBhNyAxMiAwIDEgMCAtMTQgMCBaIiBmaWxsPSIjRkZEQ0M0Ii8+PHBhdGggZD0iTS02MyA0IGE3IDEyIDAgMSAwIDE0IDAgYTcgMTIgMCAxIDAgLTE0IDAgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjMuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTQ5IDQgYTcgMTIgMCAxIDAgMTQgMCBhNyAxMiAwIDEgMCAtMTQgMCBaIiBmaWxsPSIjRkZEQ0M0Ii8+PHBhdGggZD0iTTQ5IDQgYTcgMTIgMCAxIDAgMTQgMCBhNyAxMiAwIDEgMCAtMTQgMCBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48ZyBvcGFjaXR5PSIwLjc1Ij48cGF0aCBkPSJNLTM3IDEwIGExMSA3IDAgMSAwIDIyIDAgYTExIDcgMCAxIDAgLTIyIDAgWiIgZmlsbD0iI0VFN0I3QiIvPjxwYXRoIGQ9Ik0tMzcgMTAgYTExIDcgMCAxIDAgMjIgMCBhMTEgNyAwIDEgMCAtMjIgMCBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTE1IDEwIGExMSA3IDAgMSAwIDIyIDAgYTExIDcgMCAxIDAgLTIyIDAgWiIgZmlsbD0iI0VFN0I3QiIvPjxwYXRoIGQ9Ik0xNSAxMCBhMTEgNyAwIDEgMCAyMiAwIGExMSA3IDAgMSAwIC0yMiAwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIwIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L2c+PGcgaWQ9InUtaGFwcHkiIGNsYXNzPSJmeCI+PHBhdGggZD0iTS0yNCAtMTAgUS0xNiAtMTYgLTggLTEwIE04IC0xMCBRMTYgLTE2IDI0IC0xMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0tMTYgMTQgUTAgMzQgMTYgMTQgWiIgZmlsbD0iI0M4NTI0RiIvPjxwYXRoIGQ9Ik0tMTYgMTQgUTAgMzQgMTYgMTQgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjMuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9nPjxnIGlkPSJ1LWFubm95ZWQiIGNsYXNzPSJmeCIgc3R5bGU9ImRpc3BsYXk6bm9uZSI+PHBhdGggZD0iTS0yNiAtMTggTC04IC0xMiBNOCAtMTIgTDI2IC0xOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjQuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PGNpcmNsZSBjeD0iLTE1IiBjeT0iLTQiIHI9IjQuNSIgZmlsbD0iIzNhM2EzYSIvPjxjaXJjbGUgY3g9IjE1IiBjeT0iLTQiIHI9IjQuNSIgZmlsbD0iIzNhM2EzYSIvPjxwYXRoIGQ9Ik0tMTQgMjIgUTAgMTIgMTQgMjIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI0LjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvZz48ZyBpZD0idS10aGluayIgY2xhc3M9ImZ4IiBzdHlsZT0iZGlzcGxheTpub25lIj48cGF0aCBkPSJNLTI2IC0yMCBRLTE2IC0yNiAtNiAtMjAgTTYgLTIyIFExNiAtMjggMjYgLTIyIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PGNpcmNsZSBjeD0iLTE1IiBjeT0iLTYiIHI9IjQuNSIgZmlsbD0iIzNhM2EzYSIvPjxjaXJjbGUgY3g9IjE1IiBjeT0iLTYiIHI9IjQuNSIgZmlsbD0iIzNhM2EzYSIvPjxwYXRoIGQ9Ik0tMiAyMCBhNiA3IDAgMSAwIDEyIDAgYTYgNyAwIDEgMCAtMTIgMCBaIiBmaWxsPSIjQzg1MjRGIi8+PHBhdGggZD0iTS0yIDIwIGE2IDcgMCAxIDAgMTIgMCBhNiA3IDAgMSAwIC0xMiAwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L2c+PGcgaWQ9InUtc21pbGUiIGNsYXNzPSJmeCIgc3R5bGU9ImRpc3BsYXk6bm9uZSI+PHBhdGggZD0iTS0yNCAtMTQgUS0xNiAtMTggLTggLTE0IE04IC0xNCBRMTYgLTE4IDI0IC0xNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjMuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTS0yMiAtMiBRLTE1IC04IC04IC0yIE04IC0yIFExNSAtOCAyMiAtMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0tMTIgMTYgUTAgMjYgMTIgMTYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI0LjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvZz48ZyBpZD0idS1zbGVlcCIgY2xhc3M9ImZ4IiBzdHlsZT0iZGlzcGxheTpub25lIj48cGF0aCBkPSJNLTIyIC0yIFEtMTUgNCAtOCAtMiBNOCAtMiBRMTUgNCAyMiAtMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0tNiAyMCBRMCAyNCA2IDIwIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9nPjwvZz48L2c+PC9zdmc+","heart":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0idzIxMSIgZmlsdGVyVW5pdHM9InVzZXJTcGFjZU9uVXNlIiB4PSItMjAiIHk9Ii0yMCIgd2lkdGg9IjIwMCIgaGVpZ2h0PSIyMDAiPjxmZVR1cmJ1bGVuY2UgdHlwZT0iZnJhY3RhbE5vaXNlIiBiYXNlRnJlcXVlbmN5PSIwLjAyMiIgbnVtT2N0YXZlcz0iMiIgc2VlZD0iNjIiIHJlc3VsdD0ibiIvPjxmZURpc3BsYWNlbWVudE1hcCBpbj0iU291cmNlR3JhcGhpYyIgaW4yPSJuIiBzY2FsZT0iNCIgeENoYW5uZWxTZWxlY3Rvcj0iUiIgeUNoYW5uZWxTZWxlY3Rvcj0iRyIvPjwvZmlsdGVyPjwvZGVmcz48ZyBmaWx0ZXI9InVybCgjdzIxMSkiPjxwYXRoIGQ9Ik04MCAxMzYgUTI0IDk4IDI0IDYyIFEyNCAzMiA1MiAzMCBRNzIgMzAgODAgNTIgUTg4IDMwIDEwOCAzMCBRMTM2IDMyIDEzNiA2MiBRMTM2IDk4IDgwIDEzNiBaIiBmaWxsPSIjRDlEOUQ5IiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2IDYpIi8+PHBhdGggZD0iTTgwIDEzNiBRMjQgOTggMjQgNjIgUTI0IDMyIDUyIDMwIFE3MiAzMCA4MCA1MiBRODggMzAgMTA4IDMwIFExMzYgMzIgMTM2IDYyIFExMzYgOTggODAgMTM2IFoiIGZpbGw9IiNGNDlBQjMiLz48cGF0aCBkPSJNODAgMTM2IFEyNCA5OCAyNCA2MiBRMjQgMzIgNTIgMzAgUTcyIDMwIDgwIDUyIFE4OCAzMCAxMDggMzAgUTEzNiAzMiAxMzYgNjIgUTEzNiA5OCA4MCAxMzYgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvZz48L3N2Zz4="}};
+
+// =====================================================================
+//  遊戲內容（腳本：製作檔/喜宴散場_腳本.md）
+// =====================================================================
+var GAME = {
+  start: 40,          // 「舅舅願意聽」從 40 開始
+  pass: 70,           // 第三關：70 以上，舅舅把鑰匙交出來
+  low: 40,            // 40 以下：舅舅還是拿起鑰匙
+  times: ['8:40', '8:50', '9:00', '9:10', '9:20'],
+  cast: [
+    ['uncle', '舅舅', '很疼你。整晚被拉去敬酒，喝了好幾杯。'],
+    ['grandma', '阿嬤', '沒喝酒，不會開車。'],
+    ['cousin', '表姐小安', '22 歲，有駕照，騎機車來，整晚喝汽水。']
+  ],
+  clues: [
+    { id: 'key', name: '車鑰匙', en: 'Car key', text: '舅舅把鑰匙放在桌上：「等一下我載你們回去。」', plan: null },
+    { id: 'cup', name: '舅舅的杯子', en: 'Uncle\'s cup', text: '敬了好幾輪，杯子一直被倒滿。', plan: null },
+    { id: 'soda', name: '小安的汽水', en: 'Cousin\'s soda', text: '小安整晚都喝汽水，她有駕照。', plan: 'cousin' },
+    { id: 'phone', name: '手機', en: 'Phone', text: '可以叫計程車，不過晚上要等一下。', plan: 'taxi' },
+    { id: 'invite', name: '喜帖', en: 'Invitation', text: '會場就在阿姨家附近，走路 5 分鐘。', plan: 'aunt' }
+  ],
+  rounds: [
+    { time: 1, face: 'happy', say: '才喝幾杯而已，我很清醒啦！走，回家！',
+      options: [
+        { t: '「你喝酒還要開車！被抓到要罰好幾萬耶！」', d: -15, face: 'annoyed', react: '「小孩子懂什麼，我開三十年車了。」', tone: 'bad',
+          why: '罰則是真的（汽車酒駕罰 3.6 萬～15 萬元），可是一開口就責備，大人會覺得沒面子，反而聽不進去。' },
+        { t: '「舅舅，我很在乎你。喝了酒的人常常覺得自己很清醒，其實反應已經變慢了。」', d: 20, face: 'think', react: '「……有那麼嚴重喔？」', tone: 'good', did: ['care', 'fact'],
+          why: '先說關心，再說事實。喝酒後自信心變強，會高估自己（簡報第 25 頁）。' },
+        { t: '「那你開慢一點喔！」', d: 0, face: 'happy', react: '「放心啦！」', tone: 'mix',
+          why: '開慢一點，反應還是慢。時速 50 公里時，慢一秒就多開約 14 公尺（簡報第 24 頁）。' }
+      ] },
+    { time: 2, face: 'happy', say: '不然我先去車上瞇一下，睡醒酒就退了。',
+      options: [
+        { t: '「睡一下，酒不一定退得掉。交通部說『睡一覺就能開車』是錯的觀念。」', d: 15, face: 'think', react: '「是喔？我一直以為睡一下就好。」', tone: 'good', did: ['fact'],
+          why: '用事實。肝臟分解酒精需要時間，睡一覺起來，酒精也不一定代謝完（簡報第 13、39 頁）。' },
+        { t: '「阿嬤剛剛一直說，她會擔心你。」', d: 10, face: 'think', react: '（看了阿嬤一眼）「媽，你也這樣想喔？」', tone: 'good', did: ['care'], grandma: 'worry',
+          why: '用「他」：說出其他在乎他的人（簡報第 42 頁）。' },
+        { t: '「你每次都說沒事！」', d: -15, face: 'annoyed', react: '「你這孩子怎麼這樣講話！」', tone: 'bad',
+          why: '生氣的話，會讓對方只想到面子。' }
+      ] },
+    { time: 3, face: 'think', say: '那這麼晚了，要怎麼回去？車子放這裡，明天怎麼辦？', plans: true }
+  ],
+  plans: {
+    cousin: { t: '小安開車', line: '「小安沒喝酒，她可以開你的車，你坐旁邊休息。她的機車明天再來騎。」', d: 25, face: 'smile', react: '「小安沒喝？那……好啦。」', tone: 'good',
+      why: 'Here\'s a plan：給一個具體的方法，大人比較容易答應（簡報第 32 頁）。', icon: 'cousin' },
+    taxi: { t: '叫車', line: '「我現在叫車，車子明天再來開。」', d: 15, face: 'think', react: '「要等那麼久喔……好啦。」', tone: 'good',
+      why: 'Here\'s a plan：給一個具體的方法，大人比較容易答應。晚上車比較少，要多等一下。', icon: 'taxi' },
+    aunt: { t: '先住阿姨家', line: '「阿姨家走路就到，我們先住一晚，明天再來開車。」', d: 15, face: 'smile', react: '「也是啦，阿姨早就說要我們去坐坐。」', tone: 'good',
+      why: 'Here\'s a plan：給一個具體的方法，大人比較容易答應。', icon: 'aunt' },
+    slow: { t: '開慢一點、走小路', line: '「我們開慢一點、走小路就好。」', d: -5, face: 'happy', react: '「對嘛，小路沒有警察。」', tone: 'bad', head: ['這樣還是不安全', 'Still not safe.'],
+      why: '走小路一樣危險。問題不在路，在喝了酒。再想一個方法吧。', icon: 'slow' }
+  },
+  decide: {
+    say: '……我再想想。',
+    help: { t: '「阿嬤，你可以幫我跟舅舅說嗎？」', grandmaSays: '聽孩子的，今天不要開了。' },
+    again: { t: '「我再說一次……舅舅，我真的會擔心你。」', d: 10 }
+  },
+  endings: {
+    safe: { title: '平安回家', en: 'Safe home' },
+    together: { title: '一起勸，平安回家', en: 'Safe home, together' },
+    drove: { title: '舅舅還是開走了', en: 'Uncle drove away' }
+  },
+  planStory: {
+    cousin: '小安開車，舅舅坐在旁邊，一下就睡著了。',
+    taxi: '計程車來了，大家一起坐車回家。舅舅的車，明天再來開。',
+    aunt: '大家走路到阿姨家，喝了熱茶，早早就睡了。'
+  },
+  did: [
+    ['care', '說出關心', 'Show you care'],
+    ['fact', '用了事實', 'Use facts'],
+    ['plan', '提出方案', 'Give a plan'],
+    ['help', '找大人幫忙', 'Ask an adult for help'],
+    ['noride', '沒有坐上酒駕的車', 'Don\'t ride with a drunk driver']
+  ],
+  canDo: ['請其他大人幫忙。', '回家告訴爸媽今天的事。', '下次出門前就先說好：誰不喝酒、誰開車（簡報第 32 頁）。'],
+  question: '如果出門前就先說好，哪一關可以省下來？',
+  questionEn: 'If you plan before you go, which step could you skip?'
+};
+
+// =====================================================================
+var G;
+var PEOPLE = { u: [300, 262], a: [510, 272], x: [712, 270] };   // 頭的中心（對話框放在頭上面）
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function icon(n, c) { return '<img class="' + (c || 'ic-s') + '" src="' + ART.icons[n] + '" alt="">'; }
+function lessMotion() { return G && G.less || window.matchMedia('(prefers-reduced-motion:reduce)').matches; }
+function wait(ms) { return new Promise(function (r) { setTimeout(r, lessMotion() ? Math.min(ms, 150) : ms); }); }
+
+function reset() {
+  var less = false;
+  try { less = localStorage.getItem('banquet_lessmotion') === '1'; } catch (e) {}
+  G = { listen: GAME.start, found: [], did: {}, plan: null, triedSlow: false, picks: [], ending: null, less: less, scene: null };
+  document.body.classList.toggle('less', less);
+}
+
+// ---------- 左邊的畫面 ----------
+function fit() {
+  var v = $('view'), a = ART[G.scene || 'hall'];
+  var k = Math.min(v.clientWidth / a.w, v.clientHeight / a.h);
+  $('box').style.width = Math.floor(a.w * k) + 'px';
+  $('box').style.height = Math.floor(a.h * k) + 'px';
+}
+function hotsSVG() {
+  return '<g class="hots off" id="hots">' + GAME.clues.map(function (c) {
+    var h = ART.hot[c.id];
+    return '<g class="hot" data-clue="' + c.id + '" tabindex="0" role="button" aria-label="看看：' + c.name + '">' +
+      '<circle class="hit" cx="' + h[0] + '" cy="' + h[1] + '" r="' + (h[2] + 14) + '"/>' +   // 可以點的範圍比圈圈大一點，手機上比較好點
+      '<circle class="ring" cx="' + h[0] + '" cy="' + h[1] + '" r="' + h[2] + '"/>' +
+      '<g class="chk"><circle cx="' + (h[0] + h[2] * .72) + '" cy="' + (h[1] - h[2] * .72) + '" r="15" fill="#7cc58a" stroke="#2b2b2b" stroke-width="3"/>' +
+      '<path d="M' + (h[0] + h[2] * .72 - 7) + ' ' + (h[1] - h[2] * .72) + ' l5 5 l9 -10" fill="none" stroke="#2b2b2b" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g></g>';
+  }).join('') + '</g>';
+}
+async function setScene(name) {
+  if (G.scene === name) return;
+  var sc = $('scene');
+  if (G.scene) { sc.classList.add('fade'); await wait(450); }
+  G.scene = name;
+  var a = ART[name];
+  sc.innerHTML = '<svg viewBox="0 0 ' + a.w + ' ' + a.h + '" role="img" aria-label="' + (name === 'hall' ? '喜宴廳：舅舅、阿嬤、小安坐在圓桌旁' : '結局畫面') + '">' + a.svg + (name === 'hall' ? hotsSVG() : '') + '</svg>';
+  if (name === 'hall') {
+    Array.prototype.forEach.call(sc.querySelectorAll('.hot'), function (el) {
+      el.addEventListener('click', function () { pickClue(el.getAttribute('data-clue')); });
+      el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickClue(el.getAttribute('data-clue')); } });
+    });
+  }
+  $('view').style.background = 'linear-gradient(' + a.bg[0] + ' 50%,' + a.bg[1] + ' 50%)';
+  fit();
+  $('bubble').classList.remove('on');
+  sc.classList.remove('fade');
+}
+function setFace(p, kind) {
+  var sc = $('scene');
+  Array.prototype.forEach.call(sc.querySelectorAll('[id^="' + p + '-"]'), function (el) { el.style.display = el.id === p + '-' + kind ? '' : 'none'; });
+}
+function setTime(i) {
+  var t = GAME.times[i], hm = t.split(':'), h = +hm[0], m = +hm[1];
+  $('clockTxt').textContent = t;
+  var hh = $('hHour'), mm = $('hMin');
+  if (hh) { hh.style.transform = 'rotate(' + ((h % 12) * 30 + m * 0.5) + 'deg)'; mm.style.transform = 'rotate(' + (m * 6) + 'deg)'; }
+  var gone = [[], ['gst1', 'gst6'], ['gst1', 'gst6', 'gst3', 'gst4'], ['gst1', 'gst6', 'gst3', 'gst4', 'gst2'], ['gst1', 'gst2', 'gst3', 'gst4', 'gst5', 'gst6']][i] || [];
+  ['gst1', 'gst2', 'gst3', 'gst4', 'gst5', 'gst6'].forEach(function (id) { var el = $(id); if (el) el.classList.toggle('gone', gone.indexOf(id) >= 0); });
+}
+function say(p, text, who) {
+  var b = $('bubble'), a = ART[G.scene], pos = PEOPLE[p];
+  b.classList.remove('on');
+  b.innerHTML = '<span class="who">' + who + '</span>' + esc(text);
+  var BW = $('box').clientWidth, BH = $('box').clientHeight, want = pos[0] / a.w * BW, half = b.offsetWidth / 2;
+  var at = Math.max(half + 6, Math.min(BW - half - 6, want));   // 對話框不要超出畫面；尾巴還是指著說話的人
+  b.style.left = at + 'px';
+  b.style.setProperty('--tail', Math.max(-half + 20, Math.min(half - 20, want - at)) + 'px');
+  b.style.top = ((pos[1] - 62) / a.h * BH) + 'px';
+  void b.offsetWidth; b.classList.add('on');
+}
+function hush() { $('bubble').classList.remove('on'); }
+function setListen(v) {
+  G.listen = Math.max(0, Math.min(100, v));
+  var bar = $('meterBar');
+  bar.style.width = G.listen + '%';
+  bar.className = G.listen >= GAME.pass ? 'hi' : G.listen < GAME.low ? 'lo' : '';
+  $('meterNum').textContent = G.listen;
+  var chip = $('meterChip'); chip.classList.remove('bump'); void chip.offsetWidth; chip.classList.add('bump');
+}
+
+// ---------- 右邊的面板 ----------
+function topHTML(tag) {
+  return '<div class="top"><span class="tag">' + tag + '</span><button class="toggle" id="lm" aria-pressed="' + G.less + '">減少動態 Less motion</button></div>';
+}
+function show(html) {
+  var p = $('panel');
+  p.innerHTML = '<div class="anim">' + html + '</div>';
+  p.scrollTop = 0;
+  var lm = $('lm');
+  if (lm) lm.onclick = function () {
+    G.less = !G.less; lm.setAttribute('aria-pressed', G.less); document.body.classList.toggle('less', G.less);
+    try { localStorage.setItem('banquet_lessmotion', G.less ? '1' : '0'); } catch (e) {}
+  };
+  var h = p.querySelector('h1,h2'); if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
+}
+function delta(d) { return '<span class="d ' + (d > 0 ? 'up' : d < 0 ? 'down' : '') + '">舅舅願意聽 ' + (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d) + '</span>'; }
+
+async function renderIntro() {
+  reset();
+  $('hud').classList.add('hide');
+  await setScene('hall');
+  setTime(0); setFace('u', 'happy'); setFace('a', 'worry');
+  show(topHTML('第1單元第2章 酒後誤事') +
+    '<h1>喜宴散場 <span class="en">Before We Leave</span></h1>' +
+    '<p class="story">晚上 8 點 40 分，表哥的喜宴快結束了。你今天和阿嬤搭舅舅的車來。舅舅整晚被拉去敬酒，現在拿起車鑰匙說：「等一下我載你們回去！」</p>' +
+    '<p class="prompt-en">Your mission: get everyone home safely.</p>' +
+    '<div class="cast">' + GAME.cast.map(function (c) { return '<div class="who-row">' + icon(c[0], 'ic-m') + '<span><b>' + c[1] + '</b>　' + c[2] + '</span></div>'; }).join('') + '</div>' +
+    '<div class="note">三關：找線索 → 勸勸看 → 現在就決定。左上角的「舅舅願意聽」會跟著你說的話變化。</div>' +
+    '<button class="btn" id="go">出發 Let\'s go!</button>' +
+    '<a class="link" href="?print=1">🖨 紙本版（老師用）Print version</a>');
+  $('go').onclick = renderClues;
+}
+
+// 第一關：找線索
+async function renderClues() {
+  $('hud').classList.remove('hide');
+  setListen(GAME.start);
+  $('hots').classList.remove('off');
+  say('u', '等一下我載你們回去！', '舅舅');
+  cluePanel();
+}
+function cluePanel() {
+  var n = G.found.length, plans = G.found.filter(function (id) { return clue(id).plan; }).length;
+  var ready = n >= 3 && plans >= 1;
+  show(topHTML('第一關 8:40') +
+    '<h2>找線索 <span class="en">Look closely</span></h2>' +
+    '<p class="story">看看桌上，點有黃色圈圈的東西。找到 3 個線索，其中至少 1 個是回家的方法。</p>' +
+    '<p class="count">找到 ' + n + ' / 5' + (n >= 3 && !plans ? '　再找找看，有沒有其他回家的方法？' : '') + '</p>' +
+    '<div class="found">' + G.found.map(function (id) {
+      var c = clue(id);
+      return '<div class="clue' + (c.plan ? ' plan' : '') + '">' + icon(id) + '<span><b>' + c.name + ' <span class="en">' + c.en + '</span></b>' + c.text + '</span>' +
+        '<span class="pill' + (c.plan ? ' plan' : '') + '">' + (c.plan ? '方案卡' : '問題') + '</span></div>';
+    }).join('') + '</div>' +
+    '<button class="btn" id="next"' + (ready ? '' : ' disabled') + '>' + (ready ? '去勸舅舅 Speak up' : '再找找看 Keep looking') + '</button>');
+  $('next').onclick = function () { $('hots').classList.add('off'); renderRound(0); };
+}
+function clue(id) { return GAME.clues.filter(function (c) { return c.id === id; })[0]; }
+function pickClue(id) {
+  if (G.found.indexOf(id) >= 0) return;
+  G.found.push(id);
+  var el = document.querySelector('.hot[data-clue="' + id + '"]'); if (el) el.classList.add('found');
+  var c = clue(id);
+  if (id === 'cup') say('u', '來來來，再乾一杯！', '舅舅');
+  else if (id === 'soda') say('x', '我整晚都喝汽水。', '小安');
+  else if (id === 'key') say('u', '等一下我載你們回去！', '舅舅');
+  else hush();
+  cluePanel();
+}
+
+// 第二關：三輪勸說
+async function renderRound(i) {
+  var r = GAME.rounds[i];
+  setTime(r.time); setFace('u', r.face); setFace('a', 'worry');
+  await wait(250);
+  say('u', r.say, '舅舅');
+  if (r.plans) return renderPlans();
+  show(topHTML('第二關 ' + GAME.times[r.time] + '・第 ' + (i + 1) + ' / 3 輪') +
+    '<h2>勸勸看 <span class="en">Speak up</span></h2>' +
+    '<p class="story">舅舅說：「' + esc(r.say) + '」</p>' +
+    '<p class="prompt-en">What do you say?</p>' +
+    '<div class="choices">' + r.options.map(function (o, k) {
+      return '<button class="choice" data-k="' + k + '"><span class="letter">' + 'ABC'[k] + '</span><span class="t">' + esc(o.t) + '</span></button>';
+    }).join('') + '</div>');
+  Array.prototype.forEach.call(document.querySelectorAll('.choice'), function (b) { b.onclick = function () { answer(i, +b.getAttribute('data-k')); }; });
+}
+async function answer(i, k) {
+  var r = GAME.rounds[i], o = r.options[k];
+  G.picks[i] = 'ABC'[k];
+  (o.did || []).forEach(function (d) { G.did[d] = true; });
+  hush(); await wait(200);
+  setFace('u', o.face); if (o.grandma) setFace('a', o.grandma);
+  say('u', o.react.replace(/^（[^）]*）/, '').replace(/^「|」$/g, ''), '舅舅');
+  setListen(G.listen + o.d);
+  feedback(o.t, o.react, o.d, o.tone, o.why, function () { renderRound(i + 1); });
+}
+function feedback(you, react, d, tone, why, next, label, head) {
+  head = head || (tone === 'good' ? ['他開始聽了', 'He\'s listening.'] : tone === 'bad' ? ['他不太想聽', 'He\'s upset.'] : ['好像沒什麼用', 'Not really.']);
+  show(topHTML('舅舅的反應') +
+    '<h2>' + head[0] + ' <span class="en">' + head[1] + '</span></h2>' +
+    '<div class="fb ' + tone + '"><div class="you">你說：' + esc(you) + '</div><div class="react">舅舅：' + esc(react) + '</div><div class="body">' + esc(why) + '</div>' + delta(d) + '</div>' +
+    '<button class="btn" id="next">' + (label || '下一步 Next') + '</button>');
+  $('next').onclick = next;
+}
+
+// 第三輪：出方案卡
+function renderPlans() {
+  var have = G.found.map(function (id) { return clue(id).plan; }).filter(Boolean);
+  var list = ['cousin', 'taxi', 'aunt', 'slow'];
+  show(topHTML('第二關 ' + GAME.times[3] + '・第 3 / 3 輪') +
+    '<h2>拿出方案卡 <span class="en">Here\'s a plan</span></h2>' +
+    '<p class="story">舅舅說：「' + esc(GAME.rounds[2].say) + '」</p>' +
+    '<p class="prompt-en">Which plan do you give?</p>' +
+    '<div class="choices">' + list.map(function (id, k) {
+      var p = GAME.plans[id], ok = id === 'slow' ? !G.triedSlow : have.indexOf(id) >= 0;
+      var why = id === 'slow' ? (G.triedSlow ? '<span class="en">剛剛試過了 Tried</span>' : '') : (ok ? '' : '<span class="en">第一關沒找到 Not found</span>');
+      return '<button class="choice" data-id="' + id + '"' + (ok ? '' : ' disabled') + '>' + icon(p.icon) + '<span class="t">' + p.t + '　' + esc(p.line) + why + '</span></button>';
+    }).join('') + '</div>');
+  Array.prototype.forEach.call(document.querySelectorAll('.choice'), function (b) { b.onclick = function () { planPick(b.getAttribute('data-id')); }; });
+}
+async function planPick(id) {
+  var p = GAME.plans[id];
+  hush(); await wait(200);
+  setFace('u', p.face);
+  say('u', p.react.replace(/^「|」$/g, ''), '舅舅');
+  setListen(G.listen + p.d);
+  if (id === 'slow') {
+    G.triedSlow = true;
+    return feedback(p.line, p.react, p.d, p.tone, p.why, function () { setFace('u', 'think'); say('u', GAME.rounds[2].say, '舅舅'); renderPlans(); }, '再想一個方法 Try another plan', p.head);
+  }
+  G.plan = id; G.did.plan = true; G.picks[2] = id;
+  feedback(p.line, p.react, p.d, p.tone, p.why, renderDecide);
+}
+
+// 第三關：現在就決定
+async function renderDecide() {
+  setTime(4);
+  if (G.listen >= GAME.pass) return ending('safe');
+  if (G.listen < GAME.low) return ending('drove');
+  setFace('u', 'think');
+  say('u', GAME.decide.say.replace(/^……/, '……'), '舅舅');
+  show(topHTML('第三關 ' + GAME.times[4]) +
+    '<h2>現在就決定 <span class="en">Let\'s decide now</span></h2>' +
+    '<p class="story">舅舅拿著鑰匙，還在猶豫：「' + GAME.decide.say + '」客人差不多都走了。</p>' +
+    '<p class="prompt-en">One more try. What do you do?</p>' +
+    '<div class="choices">' +
+    '<button class="choice" id="help">' + icon('grandma') + '<span class="t">' + esc(GAME.decide.help.t) + '</span></button>' +
+    '<button class="choice" id="again">' + icon('heart') + '<span class="t">' + esc(GAME.decide.again.t) + '</span></button></div>');
+  $('help').onclick = async function () {
+    G.did.help = true; G.picks[3] = 'help'; hush();
+    setFace('a', 'gsmile'); await wait(150);
+    say('a', GAME.decide.help.grandmaSays, '阿嬤');
+    await wait(1400);
+    setFace('u', 'smile'); setListen(Math.max(G.listen, GAME.pass));
+    ending('together');
+  };
+  $('again').onclick = async function () {
+    G.did.care = true; G.picks[3] = 'again'; hush();
+    setListen(G.listen + GAME.decide.again.d);
+    await wait(600);
+    ending(G.listen >= GAME.pass ? 'safe' : 'drove');
+  };
+}
+
+// 結局
+async function ending(kind) {
+  G.ending = kind; G.did.noride = true;
+  var e = GAME.endings[kind];
+  if (kind === 'drove') {
+    setFace('u', 'annoyed');
+    say('u', '好了啦，我自己知道。', '舅舅');
+    await wait(1500);
+    $('hud').classList.add('hide');
+    await setScene('taxi');
+    show(topHTML('結局 Ending') +
+      '<h2>' + e.title + ' <span class="en">' + e.en + '</span></h2>' +
+      '<p class="story">舅舅還是拿起鑰匙，走向停車場。你和阿嬤沒有上車，小安幫你們叫了車。</p>' +
+      '<div class="big warm">勸不動，不是你的錯。<br>你保護了自己和阿嬤。</div>' +
+      '<p class="prompt-en">What else can you do?</p>' +
+      '<ul class="todo">' + GAME.canDo.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul>' +
+      '<button class="btn" id="next">看看你做到了什麼 See how you did</button>');
+    $('next').onclick = results;
+    return;
+  }
+  setFace('u', 'smile');
+  say('u', '好啦，聽你的。', '舅舅');
+  await wait(1300);
+  $('hud').classList.add('hide');
+  await setScene('home_' + G.plan);
+  show(topHTML('結局 Ending') +
+    '<h2>' + e.title + ' <span class="en">' + e.en + '</span></h2>' +
+    (kind === 'together' ? '<p class="story">阿嬤一開口，舅舅嘆了一口氣，把鑰匙交出來。</p>' : '<p class="story">舅舅把鑰匙收起來了。</p>') +
+    '<p class="story">' + GAME.planStory[G.plan] + '</p>' +
+    (kind === 'together' ? '<div class="note">請大人幫忙不是告狀，是大家一起保護他。</div>' : '') +
+    '<button class="btn" id="next">第二天早上 Next morning</button>');
+  $('next').onclick = async function () {
+    await setScene('phone');
+    show(topHTML('結局 Ending') +
+      '<h2>舅舅傳來訊息 <span class="en">A message from Uncle</span></h2>' +
+      '<div class="big">「昨天謝謝你。」</div>' +
+      '<p class="story">大家都平安到家了。</p>' +
+      '<button class="btn" id="next">看看你做到了什麼 See how you did</button>');
+    $('next').onclick = results;
+  };
+}
+function results() {
+  show(topHTML('結算 Results') +
+    '<h2>你做到了 <span class="en">What you did</span></h2>' +
+    '<div class="did">' + GAME.did.map(function (d) {
+      var y = !!G.did[d[0]];
+      return '<div class="' + (y ? 'yes' : '') + '"><span class="mk">' + (y ? '✓' : '') + '</span>' + d[1] + ' <span class="en">' + d[2] + '</span></div>';
+    }).join('') + '</div>' +
+    '<div class="note">結局：' + GAME.endings[G.ending].title + '。舅舅願意聽：' + G.listen + '。</div>' +
+    '<div class="big">帶回課堂：' + GAME.question + '<br><span class="en">' + GAME.questionEn + '</span></div>' +
+    '<div class="note">平安回家卡在紙本教具第 8 頁（簡報第 50 頁）：寫給一位你在乎的大人。</div>' +
+    '<button class="btn" id="again">再玩一次 Play again</button>');
+  $('again').onclick = renderIntro;
+}
+
+// =====================================================================
+//  紙本版（?print=1）：老師唸情境，全班舉手投票，黑板記「舅舅願意聽」
+// =====================================================================
+function renderPrint() {
+  document.body.classList.add('printmode');
+  var tbl = function (head, rows) { return '<table><tr>' + head.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr>' + rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>'; };
+  var sg = function (d) { return (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d); };
+  var h = '<div class="print">' +
+    '<div class="tools"><button onclick="window.print()">🖨 列印 Print</button><a href="?">← 回到遊戲 Back to game</a></div>' +
+    '<h1>喜宴散場 Before We Leave（紙本版・老師用）</h1>' +
+    '<p>七年級 第1單元第2章〈酒後誤事〉｜約 8～10 分鐘｜可以取代簡報第 32 頁的兩人演練。老師唸情境，全班舉手投票，多數決。黑板寫「舅舅願意聽」，從 <b>' + GAME.start + '</b> 開始加減。</p>' +
+    '<h2>角色</h2><ul>' + GAME.cast.map(function (c) { return '<li><b>' + c[1] + '</b>：' + c[2] + '</li>'; }).join('') + '<li><b>你</b>：國一，今天和阿嬤搭舅舅的車來表哥的喜宴。</li></ul>' +
+    '<h2>第一關　找線索 Look closely（8:40）</h2><p>投影餐桌，請學生說出看到什麼。找到 3 個、其中至少 1 個是方案卡才往下。方案卡寫在黑板上，第三輪才能用。</p>' +
+    tbl(['線索', '看到什麼', '得到'], GAME.clues.map(function (c) { return [c.name, c.text, c.plan ? '方案卡：' + GAME.plans[c.plan].t : '問題']; })) +
+    GAME.rounds.slice(0, 2).map(function (r, i) {
+      return '<div class="scn"><h2>第二關　第 ' + (i + 1) + ' 輪（' + GAME.times[r.time] + '）</h2><p class="say">舅舅：「' + r.say + '」</p>' +
+        tbl(['選項', '舅舅的反應', '願意聽', '說明'], r.options.map(function (o, k) { return ['ABC'[k] + ' ' + o.t, o.react, sg(o.d), o.why]; })) + '</div>';
+    }).join('') +
+    '<div class="scn"><h2>第二關　第 3 輪（' + GAME.times[3] + '）出方案卡</h2><p class="say">舅舅：「' + GAME.rounds[2].say + '」</p>' +
+    tbl(['方案', '舅舅的反應', '願意聽', '說明'], ['cousin', 'taxi', 'aunt', 'slow'].map(function (id) { var p = GAME.plans[id]; return [p.t + '：' + p.line + (id === 'slow' ? '（大家都有）' : '（第一關有找到才能用）'), p.react, sg(p.d), p.why]; })) + '</div>' +
+    '<div class="scn"><h2>第三關　現在就決定 Let\'s decide now（' + GAME.times[4] + '）</h2><ul>' +
+    '<li>願意聽 <b>' + GAME.pass + ' 以上</b>：舅舅把鑰匙交出來 → 結局一</li>' +
+    '<li><b>' + GAME.low + '～' + (GAME.pass - 1) + '</b>：舅舅：「' + GAME.decide.say + '」再選一次：<br>' + GAME.decide.help.t + '（找大人幫忙）→ 阿嬤：「' + GAME.decide.help.grandmaSays + '」→ 結局二<br>' + GAME.decide.again.t + ' → ' + sg(GAME.decide.again.d) + '，到 ' + GAME.pass + ' 就結局一，不到就結局三</li>' +
+    '<li><b>' + GAME.low + ' 以下</b>：舅舅還是拿起鑰匙，走向停車場 → 結局三</li></ul></div>' +
+    '<div class="scn"><h2>結局（都不演車禍）</h2>' +
+    tbl(['結局', '內容'], [
+      ['一　' + GAME.endings.safe.title, '依第三輪的方案：' + GAME.planStory.cousin + '／' + GAME.planStory.taxi + '／' + GAME.planStory.aunt + ' 第二天舅舅傳訊息：「昨天謝謝你。」'],
+      ['二　' + GAME.endings.together.title, '阿嬤一開口，舅舅把鑰匙交出來。請大人幫忙不是告狀，是大家一起保護他。'],
+      ['三　' + GAME.endings.drove.title, '你和阿嬤沒有上車，小安幫你們叫了車。「勸不動，不是你的錯。你保護了自己和阿嬤。」你可以做的事：' + GAME.canDo.join('')]
+    ]) + '</div>' +
+    '<h2>帶回課堂</h2><ul><li>' + GAME.question + ' ' + GAME.questionEn + '</li><li>哪一種說法最有用？為什麼？（關心＋事實、說出在乎他的人、給具體方案）</li><li>回家任務：紙本教具第 8 頁的平安回家卡（簡報第 50 頁）。</li></ul>' +
+    '<h2>老師提醒</h2><ul>' +
+    '<li>談「酒」和處境，不評斷喝酒的人：舅舅是疼小孩的好人。不問學生「你家誰會這樣」。</li>' +
+    '<li>強調「勸不動不是你的錯」：學生能做的是說出關心、找大人幫忙、自己不上車（簡報第 36、48 頁）。</li>' +
+    '<li>有立即危險時可以打 110。遊戲畫面不放這句，因為情境是學生自己的家人，壓力太大；需要時由老師口頭補充。</li>' +
+    '<li>資料：汽車酒駕罰 3.6 萬～15 萬元（道路交通管理處罰條例第 35 條，115/10/31 施行）；喝酒後自信心變強、高估自己（交通部道安委員會〈酒精對駕駛行為的影響〉）；酒後睡一覺可開車是錯誤觀念（交通部 168 交通安全入口網，2021/12/15）；時速 50 公里每秒約 14 公尺（數學推算）。</li></ul>' +
+    '</div>';
+  document.body.innerHTML = h;
+}
+
+// =====================================================================
+(function boot() {
+  var q = new URLSearchParams(location.search);
+  if (q.get('print') === '1') { reset(); renderPrint(); return; }
+  window.addEventListener('resize', function () { if (G) fit(); });
+  renderIntro();
+})();
+</script>
+
+<!-- chs-hub-link：健康群島網站加的「回到島上」連結。網址有 ?from=hub 才顯示，直接開檔不會出現。由 scripts/sync_games.js 自動加入。 -->
+<style>
+  .chs-back{position:fixed;top:10px;left:10px;z-index:9999;display:inline-flex;align-items:center;gap:6px;
+    background:#fffdf7;color:#2b2b2b;border:2px solid #2b2b2b;border-radius:999px;padding:7px 14px 7px 12px;
+    font:800 14px/1.2 "PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;text-decoration:none;
+    box-shadow:0 6px 16px -6px rgba(0,0,0,.45);}
+  .chs-back:hover{background:#fff3d6;}
+  .chs-back:focus-visible{outline:3px solid #f59e0b;outline-offset:3px;}
+  body.chs-hub{padding-top:58px !important;}
+  @media print{.chs-back{display:none !important;} body.chs-hub{padding-top:0 !important;}}
+</style>
+<script>
+(function(){
+  try{
+    var q = new URLSearchParams(location.search);
+    if(q.get('from') !== 'hub') return;
+    var id = q.get('island');
+    var a = document.createElement('a');
+    a.className = 'chs-back';
+    a.href = id ? '../../island.html?id=' + encodeURIComponent(id) + '#stamp' : '../../index.html';
+    a.textContent = '← 回到島上 Back to island';
+    document.body.appendChild(a);
+    document.body.classList.add('chs-hub');
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

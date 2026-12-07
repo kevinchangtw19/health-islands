@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>健康的意義｜情境決策冒險</title>
+<style>
+  :root{
+    --bg:#0f172a; --card:#ffffff; --ink:#1e293b; --muted:#64748b;
+    --phys:#ef4444; --mind:#8b5cf6; --social:#0ea5e9;
+    --accent:#10b981; --accent-d:#059669; --shadow:0 12px 40px rgba(15,23,42,.18);
+    --r:22px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;}
+  body{
+    font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
+    background:linear-gradient(160deg,#1e293b 0%,#0f172a 60%,#134e4a 100%);
+    color:var(--ink);
+    min-height:100dvh;display:flex;align-items:center;justify-content:center;
+    padding:16px;
+  }
+  .stage{width:min(760px,100%);}
+  .card{
+    background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);
+    padding:26px 24px 24px;position:relative;overflow:hidden;
+    animation:pop .35s cubic-bezier(.2,.9,.25,1.15);
+  }
+  @keyframes pop{from{opacity:0;transform:translateY(14px) scale(.98);}to{opacity:1;transform:none;}}
+  @keyframes flash{0%{background:#fff;}50%{background:#ecfdf5;}100%{background:#fff;}}
+
+  /* meters */
+  .meters{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:20px;}
+  .meter{background:#f8fafc;border-radius:14px;padding:10px 12px;}
+  .meter .lab{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:7px;}
+  .meter .en{font-size:10px;color:#94a3b8;font-weight:600;}
+  .bar{height:12px;background:#e2e8f0;border-radius:99px;overflow:hidden;}
+  .bar>i{display:block;height:100%;width:60%;border-radius:99px;transition:width .6s cubic-bezier(.2,.9,.25,1);}
+  .m-phys .bar>i{background:linear-gradient(90deg,#fca5a5,var(--phys));}
+  .m-mind .bar>i{background:linear-gradient(90deg,#c4b5fd,var(--mind));}
+  .m-social .bar>i{background:linear-gradient(90deg,#7dd3fc,var(--social));}
+  .m-phys .dot{color:var(--phys);} .m-mind .dot{color:var(--mind);} .m-social .dot{color:var(--social);}
+
+  .scene-emoji{font-size:54px;text-align:center;margin:2px 0 6px;line-height:1;}
+  .tag{display:inline-block;font-size:12px;font-weight:700;color:var(--accent-d);
+    background:#d1fae5;padding:4px 12px;border-radius:99px;margin-bottom:10px;}
+  h1{font-size:26px;margin:6px 0 4px;letter-spacing:.5px;}
+  h2{font-size:20px;margin:4px 0 12px;line-height:1.4;}
+  .story{font-size:17px;line-height:1.75;color:#334155;margin-bottom:20px;}
+  .prompt-en{font-size:13px;color:#0ea5e9;font-weight:700;margin-bottom:14px;}
+
+  .choices{display:flex;flex-direction:column;gap:12px;}
+  .choice{
+    text-align:left;border:2px solid #e2e8f0;background:#fff;border-radius:16px;
+    padding:15px 16px;font-size:16px;font-weight:600;color:var(--ink);cursor:pointer;
+    transition:.15s;line-height:1.5;
+  }
+  .choice:hover{border-color:var(--accent);background:#f0fdf4;transform:translateY(-2px);}
+  .choice:active{transform:scale(.99);}
+  .choice .c-en{display:block;font-size:12px;color:#94a3b8;font-weight:600;margin-top:3px;}
+
+  /* feedback */
+  .fb{border-radius:16px;padding:16px 18px;margin-bottom:8px;animation:pop .3s;}
+  .fb.good{background:#ecfdf5;border:1px solid #a7f3d0;}
+  .fb.warn{background:#fffbeb;border:1px solid #fde68a;}
+  .fb .head{font-weight:800;font-size:16px;margin-bottom:6px;display:flex;align-items:center;gap:8px;}
+  .fb .head .en{font-size:12px;color:#059669;font-weight:700;}
+  .fb.warn .head .en{color:#b45309;}
+  .fb .body{font-size:15px;line-height:1.7;color:#334155;}
+  .deltas{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;}
+  .delta{font-size:12px;font-weight:800;padding:4px 10px;border-radius:99px;}
+  .d-up{background:#dcfce7;color:#15803d;} .d-down{background:#fee2e2;color:#b91c1c;} .d-zero{background:#f1f5f9;color:#64748b;}
+
+  .btn{
+    display:block;width:100%;margin-top:16px;border:none;border-radius:16px;
+    padding:16px;font-size:17px;font-weight:800;color:#fff;cursor:pointer;
+    background:linear-gradient(135deg,var(--accent),var(--accent-d));
+    box-shadow:0 8px 22px rgba(16,185,129,.35);transition:.15s;
+  }
+  .btn:hover{filter:brightness(1.05);transform:translateY(-2px);}
+  .btn:active{transform:scale(.99);}
+  .btn.ghost{background:#fff;color:var(--accent-d);border:2px solid var(--accent);box-shadow:none;}
+
+  .progress{font-size:13px;color:var(--muted);font-weight:700;text-align:center;margin-top:16px;}
+
+  /* intro / end lists */
+  .dims{display:grid;gap:12px;margin:18px 0;}
+  .dim{display:flex;gap:12px;align-items:flex-start;background:#f8fafc;border-radius:14px;padding:12px 14px;}
+  .dim .ic{font-size:26px;line-height:1;}
+  .dim b{font-size:15px;} .dim small{display:block;color:var(--muted);font-size:13px;margin-top:2px;line-height:1.5;}
+  .dim.phys b{color:var(--phys);} .dim.mind b{color:var(--mind);} .dim.social b{color:var(--social);}
+
+  .end-badge{font-size:60px;text-align:center;margin:4px 0;}
+  .end-title{text-align:center;font-size:24px;font-weight:900;margin-bottom:4px;}
+  .end-sub{text-align:center;color:var(--accent-d);font-weight:700;font-size:14px;margin-bottom:16px;}
+  .takeaway{background:#f0fdf4;border-left:4px solid var(--accent);border-radius:12px;padding:14px 16px;font-size:15px;line-height:1.75;color:#334155;margin-top:8px;}
+  .takeaway b{color:var(--accent-d);}
+  .credit{text-align:center;color:#94a3b8;font-size:12px;margin-top:18px;line-height:1.6;}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="card" id="card"></div>
+</div>
+
+<script>
+/* =========================================================================
+   ★ 情境決策冒險 · 遊戲引擎（內容與程式分離）
+   ★ 要換單元？只要改下面這個 GAME 物件，不用動下方引擎程式。
+   ★ 三面向量表可自訂（dims）。每個 scene 的 choice 用 effects 影響量表，
+     feedback 提供中文知識解說；tone: "good" / "warn" 決定回饋顏色。
+   ========================================================================= */
+const GAME = {
+  title: "健康的意義",
+  subtitle: "情境決策冒險 · 開學第一週",
+  unit: "7年級 · 第一單元第一章",
+  hero: "🧑‍🎓",
+  // 三面向量表：起始值 50（滿分 100）
+  dims: {
+    phys:   { name:"身體健康", en:"Physical",  emoji:"💪", cls:"m-phys",   dimcls:"phys",   start:50 },
+    mind:   { name:"心理健康", en:"Mental",    emoji:"🧠", cls:"m-mind",   dimcls:"mind",   start:50 },
+    social: { name:"社會健康", en:"Social",    emoji:"🤝", cls:"m-social", dimcls:"social", start:50 }
+  },
+  intro: {
+    lead: "世界衛生組織（WHO）說：健康不只是「沒有生病」，而是身體、心理、社會三個面向都處於良好的狀態。",
+    dimsIntro: [
+      { key:"phys",   ic:"💪", t:"身體健康", s:"吃得營養、睡得足夠、規律運動，身體有活力。" },
+      { key:"mind",   ic:"🧠", t:"心理健康", s:"認識並照顧自己的情緒，遇到壓力能調適。" },
+      { key:"social", ic:"🤝", t:"社會健康", s:"能與人友善相處、合作、在需要時求助或拒絕。" }
+    ],
+    task: "接下來你是剛升上國一的「小安」。開學第一週，你會遇到 6 個情境，每個選擇都會影響三條健康值。試著讓三個面向都保持平衡——這就是「全人健康」。"
+  },
+  scenes: [
+    {
+      emoji:"🌙", tag:"情境 1／身體面向", promptEn:"It's 1 a.m. What do you do?",
+      title:"開學前一晚，你還在玩手機",
+      story:"明天就要開學了，現在是凌晨一點。手機遊戲正好玩、朋友群組也很熱鬧，但你知道明天七點要起床。",
+      choices:[
+        { label:"放下手機，去睡覺，明天才有精神", en:"Sleep now",
+          effects:{phys:+15, mind:+5, social:0}, tone:"good",
+          fb:"睡眠是身體健康的地基。青春期每天需要約 8–10 小時睡眠，睡飽了隔天的專注力、情緒都會更穩定。你替明天的自己做了好決定。" },
+        { label:"再玩一小時就好，反正還撐得住", en:"One more hour",
+          effects:{phys:-12, mind:-3, social:+2}, tone:"warn",
+          fb:"熬夜當下感覺沒事，但長期睡不夠會累積成「亞健康」——沒有生病，卻整天疲倦、注意力差。健康是每天的小選擇累積出來的。" }
+      ]
+    },
+    {
+      emoji:"😰", tag:"情境 2／心理面向", promptEn:"You feel nervous. That's okay.",
+      title:"走進新教室，你的心跳好快",
+      story:"陌生的同學、陌生的老師，你緊張到胃在翻。心裡有個聲音說：「大家會不會覺得我很奇怪？」",
+      choices:[
+        { label:"告訴自己：緊張很正常，先深呼吸三次", en:"Breathe & accept",
+          effects:{phys:+2, mind:+15, social:+3}, tone:"good",
+          fb:"辨識情緒、接納情緒，是心理健康的重要技能。緊張不是缺點，它代表你在乎。深呼吸能讓身體冷靜下來，是可以隨時使用的調適方法。" },
+        { label:"假裝沒事、把情緒壓下去，什麼都不想", en:"Bottle it up",
+          effects:{phys:-3, mind:-12, social:0}, tone:"warn",
+          fb:"一直壓抑情緒，情緒不會消失，反而可能累積。心理健康不是「沒有負面情緒」，而是能「看見並照顧」自己的情緒。" }
+      ]
+    },
+    {
+      emoji:"🤝", tag:"情境 3／社會面向", promptEn:"Someone is sitting alone.",
+      title:"隔壁同學一個人坐著",
+      story:"午休時，你發現旁邊的同學獨自坐在角落，好像也不太敢跟人說話。你正好也想找人聊聊。",
+      choices:[
+        { label:"主動打招呼：「嗨，要不要一起？」", en:"Say hello",
+          effects:{phys:0, mind:+6, social:+16}, tone:"good",
+          fb:"社會健康是能與人建立友善、支持的關係。主動釋出善意，不只幫助別人，也讓你自己更有歸屬感——這是雙贏。" },
+        { label:"不理他，滑自己的手機比較自在", en:"Ignore & scroll",
+          effects:{phys:-2, mind:-4, social:-10}, tone:"warn",
+          fb:"退縮當下比較輕鬆，但長期會讓人更孤立。人際關係像肌肉，越練習越自然。踏出一小步的勇氣，就是一種可以學的技能。" }
+      ]
+    },
+    {
+      emoji:"😬", tag:"情境 4／同儕壓力", promptEn:"Your friends laugh at someone. Will you join?",
+      title:"朋友起鬨要你一起嘲笑同學",
+      story:"幾個新朋友在笑某位同學的口音，還轉頭問你：「你也覺得很好笑吧？」如果附和，你就更融入這群人了。",
+      choices:[
+        { label:"拒絕：「這樣不太好，別鬧他了」", en:"Say no kindly",
+          effects:{phys:0, mind:+10, social:+12}, tone:"good",
+          fb:"「拒絕」是重要的健康技能。真正的社會健康不是盲從團體，而是能守住善良的界線。你的一句話，可能保護了另一個人的心理健康。" },
+        { label:"跟著笑，反正不想被排擠", en:"Join in",
+          effects:{phys:0, mind:-8, social:-6}, tone:"warn",
+          fb:"為了被接納而傷害別人，看似贏得朋友，其實傷害了自己的價值感，也破壞了群體的健康。真正的朋友，不會要你踩著別人。" }
+      ]
+    },
+    {
+      emoji:"🤔", tag:"情境 5／健康迷思", promptEn:"No symptoms = healthy? Think again.",
+      title:"「我又沒生病，這樣就算健康了吧？」",
+      story:"這週你天天外食、很少喝水、下課都坐著滑手機，但你沒有咳嗽也沒發燒。你覺得自己算健康嗎？",
+      choices:[
+        { label:"沒有明顯症狀，不代表健康，我該調整生活", en:"Health is more than 'no illness'",
+          effects:{phys:+12, mind:+6, social:+2}, tone:"good",
+          fb:"這正是本單元的核心：健康不等於「沒有生病」。生活型態（飲食、運動、水分、久坐）默默影響長期健康。能覺察並願意調整，就是健康素養。" },
+        { label:"沒生病就好，不用想那麼多", en:"No illness is enough",
+          effects:{phys:-8, mind:-2, social:0}, tone:"warn",
+          fb:"如果把健康定義成「沒生病」，就會忽略掉正在慢慢累積的風險。健康是一個需要主動經營的動態狀態，不是「有或沒有」的開關。" }
+      ]
+    },
+    {
+      emoji:"🌟", tag:"情境 6／綜合抉擇", promptEn:"Design your weekend for whole-person health.",
+      title:"週末到了，你怎麼安排？",
+      story:"第一週結束，週末有一整天空檔。你想讓自己「整個人」都更健康一點，你會怎麼安排這一天？",
+      choices:[
+        { label:"運動＋好好睡＋約朋友＋做點喜歡的事，均衡安排", en:"Balance all three",
+          effects:{phys:+10, mind:+10, social:+10}, tone:"good",
+          fb:"太棒了——你抓到重點了。全人健康的關鍵是「平衡」：身體、心理、社會三面向彼此影響、缺一不可。均衡經營，才是最穩的健康。" },
+        { label:"整天待在房間打電動，其他都不管", en:"Only gaming",
+          effects:{phys:-6, mind:+2, social:-8}, tone:"warn",
+          fb:"偶爾放鬆沒問題，但如果長期只顧一個面向、忽略其他，三條健康值就會失衡。健康像三腳的椅子，少一腳就會不穩。" }
+      ]
+    }
+  ],
+  // 結局：依三面向平衡度判定。balanced=三者都高且差距小
+  endings: {
+    balanced: { badge:"🏆", title:"全人健康達人", en:"Whole-Person Health Master",
+      text:"你讓身體、心理、社會三個面向都保持得很好，而且很<b>平衡</b>！你已經懂了本單元最重要的事——健康不是「沒生病」，而是三個面向一起經營的動態狀態。" },
+    high: { badge:"🌱", title:"健康經營中", en:"Growing Strong",
+      text:"整體表現不錯！你在多數情境做了照顧健康的選擇。再多留意一下比較弱的那個面向，讓三條健康值更<b>平衡</b>，你就能成為全人健康達人。" },
+    low: { badge:"🧭", title:"重新認識健康",  en:"Rethinking Health",
+      text:"這一週有些選擇讓健康值下滑了，沒關係——健康是可以練習、可以重來的！記得：真正的健康要同時照顧<b>身體、心理、社會</b>三個面向。要不要再玩一次？" }
+  }
+};
+
+/* =========================================================================
+   ↓↓↓  引擎程式（一般換單元不需修改）  ↓↓↓
+   ========================================================================= */
+const card = document.getElementById('card');
+let stats = {}, idx = 0;
+
+function clamp(v){ return Math.max(0, Math.min(100, v)); }
+
+function metersHTML(){
+  return `<div class="meters">` + Object.keys(GAME.dims).map(k=>{
+    const d = GAME.dims[k];
+    return `<div class="meter ${d.cls}">
+      <div class="lab"><span class="dot">${d.emoji}</span>${d.name}
+        <span class="en">${d.en}</span></div>
+      <div class="bar"><i style="width:${stats[k]}%"></i></div>
+    </div>`;
+  }).join('') + `</div>`;
+}
+
+function renderIntro(){
+  stats = {}; idx = 0;
+  Object.keys(GAME.dims).forEach(k=> stats[k]=GAME.dims[k].start);
+  const it = GAME.intro;
+  card.innerHTML = `
+    <div class="tag">${GAME.unit}</div>
+    <h1>${GAME.title}</h1>
+    <h2 style="color:#64748b;font-weight:700;">${GAME.subtitle}</h2>
+    <div class="scene-emoji">${GAME.hero}</div>
+    <p class="story">${it.lead}</p>
+    <div class="dims">${it.dimsIntro.map(d=>`
+      <div class="dim ${d.key}"><div class="ic">${d.ic}</div>
+        <div><b>${d.t}</b><small>${d.s}</small></div></div>`).join('')}</div>
+    <p class="story">${it.task}</p>
+    <button class="btn" id="go">開始冒險　Start ▶</button>
+    <p class="credit">建議用平板或電腦全螢幕遊玩 · 適合課堂或自學</p>`;
+  document.getElementById('go').onclick = renderScene;
+}
+
+function renderScene(){
+  const s = GAME.scenes[idx];
+  card.innerHTML = metersHTML() + `
+    <div class="scene-emoji">${s.emoji}</div>
+    <div class="tag">${s.tag}</div>
+    <h2>${s.title}</h2>
+    <p class="story">${s.story}</p>
+    <p class="prompt-en">💬 ${s.promptEn}</p>
+    <div class="choices">${s.choices.map((c,i)=>`
+      <button class="choice" data-i="${i}">${c.label}
+        <span class="c-en">${c.en}</span></button>`).join('')}</div>
+    <p class="progress">第 ${idx+1} / ${GAME.scenes.length} 關</p>`;
+  card.querySelectorAll('.choice').forEach(b=>{
+    b.onclick = ()=> choose(parseInt(b.dataset.i));
+  });
+}
+
+function choose(i){
+  const s = GAME.scenes[idx];
+  const c = s.choices[i];
+  for(const k in c.effects) stats[k] = clamp(stats[k] + c.effects[k]);
+  renderFeedback(c);
+}
+
+function deltaChips(effects){
+  return `<div class="deltas">` + Object.keys(GAME.dims).map(k=>{
+    const v = effects[k]||0; const d = GAME.dims[k];
+    const cls = v>0?'d-up':(v<0?'d-down':'d-zero');
+    const sign = v>0?`+${v}`:(v<0?`${v}`:'0');
+    return `<span class="delta ${cls}">${d.emoji}${d.name} ${sign}</span>`;
+  }).join('') + `</div>`;
+}
+
+function renderFeedback(c){
+  const good = c.tone === 'good';
+  card.innerHTML = metersHTML() + `
+    <div class="fb ${good?'good':'warn'}">
+      <div class="head">${good?'✅':'⚠️'} ${good?'好選擇！':'再想想'}
+        <span class="en">${good?'Good choice!':'Think again'}</span></div>
+      <div class="body">${c.fb}</div>
+      ${deltaChips(c.effects)}
+    </div>
+    <button class="btn" id="next">${idx < GAME.scenes.length-1 ? '下一關　Next ▶' : '看結果　See result ▶'}</button>`;
+  document.getElementById('next').onclick = ()=>{
+    idx++;
+    if(idx < GAME.scenes.length) renderScene(); else renderEnding();
+    card.style.animation='none'; void card.offsetWidth; card.style.animation='';
+  };
+}
+
+function renderEnding(){
+  const vals = Object.keys(GAME.dims).map(k=>stats[k]);
+  const min = Math.min(...vals), max = Math.max(...vals);
+  const avg = vals.reduce((a,b)=>a+b,0)/vals.length;
+  let e;
+  if(min >= 60 && (max-min) <= 25) e = GAME.endings.balanced;
+  else if(avg >= 55) e = GAME.endings.high;
+  else e = GAME.endings.low;
+
+  card.innerHTML = metersHTML() + `
+    <div class="end-badge">${e.badge}</div>
+    <div class="end-title">${e.title}</div>
+    <div class="end-sub">${e.en}</div>
+    <p class="story" style="text-align:center;">${e.text}</p>
+    <div class="takeaway">
+      <b>本單元重點：</b>健康 ≠ 沒生病。健康是<b>身體 💪、心理 🧠、社會 🤝</b>三個面向都良好、而且需要<b>每天主動經營</b>的動態狀態。三面向會互相影響，平衡才穩固。
+    </div>
+    <button class="btn" id="again">再玩一次　Play again ↺</button>
+    <button class="btn ghost" id="reflect">課堂討論題　Discuss 💭</button>
+    <p class="credit">教學 HQ · 健康教育互動遊戲原型</p>`;
+  document.getElementById('again').onclick = renderIntro;
+  document.getElementById('reflect').onclick = renderReflect;
+}
+
+function renderReflect(){
+  card.innerHTML = `
+    <div class="tag">課堂討論　Let's discuss</div>
+    <h2>想一想、聊一聊</h2>
+    <div class="dims">
+      <div class="dim phys"><div class="ic">1️⃣</div><div><b>你覺得「沒生病」就等於健康嗎？為什麼？</b>
+        <small>Is 'no illness' the same as being healthy?</small></div></div>
+      <div class="dim mind"><div class="ic">2️⃣</div><div><b>身體、心理、社會三個面向，你覺得自己現在哪一個最需要照顧？</b>
+        <small>Which dimension do you want to work on?</small></div></div>
+      <div class="dim social"><div class="ic">3️⃣</div><div><b>遊戲裡哪一個選擇，你在真實生活中也做得到？</b>
+        <small>Which healthy choice can you try in real life?</small></div></div>
+    </div>
+    <div class="takeaway">健康是一種<b>可以練習的能力</b>——今天開始，替明天的自己做一個小小的好選擇吧！</div>
+    <button class="btn ghost" id="back">↩ 回到結果</button>`;
+  document.getElementById('back').onclick = renderEnding;
+}
+
+renderIntro();
+</script>
+
+<!-- chs-hub-link：健康群島網站加的「回到島上」連結。網址有 ?from=hub 才顯示，直接開檔不會出現。由 scripts/sync_games.js 自動加入。 -->
+<style>
+  .chs-back{position:fixed;top:10px;left:10px;z-index:9999;display:inline-flex;align-items:center;gap:6px;
+    background:#fffdf7;color:#2b2b2b;border:2px solid #2b2b2b;border-radius:999px;padding:7px 14px 7px 12px;
+    font:800 14px/1.2 "PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;text-decoration:none;
+    box-shadow:0 6px 16px -6px rgba(0,0,0,.45);}
+  .chs-back:hover{background:#fff3d6;}
+  .chs-back:focus-visible{outline:3px solid #f59e0b;outline-offset:3px;}
+  body.chs-hub{padding-top:58px !important;}
+  @media print{.chs-back{display:none !important;} body.chs-hub{padding-top:0 !important;}}
+</style>
+<script>
+(function(){
+  try{
+    var q = new URLSearchParams(location.search);
+    if(q.get('from') !== 'hub') return;
+    var id = q.get('island');
+    var a = document.createElement('a');
+    a.className = 'chs-back';
+    a.href = id ? '../../island.html?id=' + encodeURIComponent(id) + '#stamp' : '../../index.html';
+    a.textContent = '← 回到島上 Back to island';
+    document.body.appendChild(a);
+    document.body.classList.add('chs-hub');
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

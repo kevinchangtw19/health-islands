@@ -1,0 +1,1565 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>司機的一天｜情境決策遊戲</title>
+<!--
+  司機的一天 A Driver's Day：七年級 第1單元第3章〈紅脣危機〉的情境決策遊戲（約 10 分鐘，接簡報第37～41頁）
+  開車視角版（2026-11-05）：左邊（直放時在上面）是卡車駕駛座的第一人稱視角，車子自動往前開，學生不用操控；
+  右邊（直放時在下面）是敘述和選項。前半段當司機做 6 個選擇，後半段換成貨運公司老闆，選 2 項環境改變。
+  精神越低，畫面越暗、越常眨眼；精神很低時車子會偏向路肩。
+  單一檔案、不需要網路：直接開檔、下載到平板都能玩。網址加 ?print=1 是紙本版（老師用）。
+  這個檔是 製作檔/game_driver.js 產生的；要改內容，改 製作檔/game_driver_template.html 的 GAME 物件再重新產生。
+  原本的卡片版另存為 司機的一天_卡片版.html（內容相同）。數據與說法都取自〈紅脣危機〉簡報與備忘稿。
+-->
+<style>
+  :root{
+    --ink:#2b2b2b; --ink-2:#474b52; --ink-3:#676b73;
+    --paper:#fbf5e8; --card:#fffdf7; --line:#e3d6b8;
+    --c:#dc3b3b; --sun:#ffd34d; --ok:#1d7f45; --ok-bg:#e2f4e7; --mix-bg:#fff1d6; --bad:#b42318; --bad-bg:#fde7e4; --blue:#3f6db5;
+    --font:"PingFang TC","Noto Sans TC","Microsoft JhengHei","微軟正黑體",system-ui,sans-serif;
+    --ease:cubic-bezier(.16,1,.3,1);
+    --shadow-sm:0 6px 14px -8px rgba(43,43,43,.5);
+  }
+  *,*::before,*::after{box-sizing:border-box;}
+  html,body{margin:0;height:100%;}
+  body{font-family:var(--font);color:var(--ink);background:#0e1530;font-size:17px;line-height:1.65;-webkit-tap-highlight-color:transparent;overflow:hidden;}
+  button{font:inherit;color:inherit;}
+  :focus-visible{outline:3px solid var(--ink);outline-offset:3px;}
+
+  .app{display:grid;grid-template-columns:minmax(0,1fr) clamp(330px,38vw,450px);height:100vh;height:100dvh;}
+  body.chs-hub .app{height:calc(100vh - 58px);height:calc(100dvh - 58px);}
+  /* 駕駛座視角 */
+  .view{position:relative;overflow:hidden;background:#0e1530;}
+  .shake{position:absolute;inset:0;}
+  .shake.rumble{animation:rumble .09s linear infinite;}
+  @keyframes rumble{0%{transform:translate(0,0)}25%{transform:translate(2px,-2px)}50%{transform:translate(-2px,1px)}75%{transform:translate(1px,2px)}100%{transform:translate(0,0)}}
+  #road{position:absolute;inset:0;width:100%;height:100%;display:block;}
+  #dash{position:absolute;left:0;right:0;bottom:0;width:100%;height:31%;display:block;color:#f7f1e1;}   /* 儀表板的字用 fill 上色；color 只是底色深時的預設，不影響畫面 */
+  .dash-band{position:absolute;left:0;right:0;bottom:0;height:24%;background:#454b59;border-top:4px solid var(--ink);}
+  .dim,.warm,.frost,.splash,.flash{position:absolute;inset:0;pointer-events:none;opacity:0;}
+  .dim{background:#000;transition:opacity .4s linear;}
+  .warm{background:radial-gradient(ellipse at 50% 60%,rgba(255,120,80,0) 30%,rgba(255,90,60,.28) 100%);}
+  .frost{background:radial-gradient(ellipse at 50% 45%,rgba(230,242,255,0) 45%,rgba(230,242,255,.55) 80%,rgba(240,248,255,.85) 100%);transition:opacity 2s ease;}
+  .splash{background:rgba(120,190,255,.35);}
+  .splash.go{animation:splash 1.2s ease-out;}
+  @keyframes splash{0%{opacity:1}100%{opacity:0}}
+  .flash{background:var(--c);}
+  .flash.white{background:#fff;}   /* 測速照相的閃光 */
+  .view.room #dash,.view.room .dash-band{display:none;}   /* 病房：不是在駕駛座 */
+  .flash.go{animation:flash .9s ease-out;}
+  @keyframes flash{0%{opacity:.45}100%{opacity:0}}
+  .lid{position:absolute;left:-10%;right:-10%;height:0;background:#05070c;pointer-events:none;}
+  .lid.top{top:0;border-radius:0 0 50% 50% / 0 0 60px 60px;}
+  .lid.bot{bottom:0;border-radius:50% 50% 0 0 / 60px 60px 0 0;}
+  .black{position:absolute;inset:0;z-index:2;background:#05070c;opacity:0;pointer-events:none;transition:opacity .9s ease;display:grid;place-items:center;color:#e9e2cf;font-weight:900;font-size:24px;text-align:center;line-height:1.5;padding:0 16px;}
+  .black small{display:block;font-size:16px;font-weight:700;color:#c9c3b2;}
+  .ff{position:absolute;left:50%;top:15%;transform:translateX(-50%);background:var(--card);border:3px solid var(--ink);border-radius:999px;padding:5px 18px;
+    font-weight:900;font-size:18px;white-space:nowrap;opacity:0;transition:opacity .3s;pointer-events:none;box-shadow:var(--shadow-sm);}
+  .ff.on{opacity:1;}
+  .ff.side{left:6%;transform:none;}   /* 開往休息站時靠左，不擋右邊的出口牌子 */
+  .bubble{position:absolute;left:50%;top:13%;transform:translate(-50%,8px);max-width:min(86%,420px);display:flex;align-items:center;gap:10px;background:var(--card);
+    border:3px solid var(--ink);border-radius:18px;padding:8px 14px;font-weight:900;font-size:17px;line-height:1.45;opacity:0;transition:opacity .35s,transform .35s var(--ease);pointer-events:none;box-shadow:var(--shadow-sm);}
+  .bubble.on{opacity:1;transform:translate(-50%,0);}
+  .bubble::after{content:"";position:absolute;left:28px;bottom:-14px;border:12px solid transparent;border-top-color:var(--ink);border-bottom:0;}
+  .bubble img{width:34px;height:34px;flex:none;display:block;}
+  .bubble.low{top:46%;}   /* 停車的地方：對話框放在畫面中間，不擋招牌 */
+
+  /* 右邊：敘述與選項 */
+  .panel{overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--paper);border-left:4px solid var(--ink);padding:16px 18px 26px;}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;}
+  .tag{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:800;color:var(--bad);background:#fde9e7;border:2px solid var(--c);padding:1px 11px;border-radius:14px;}   /* 標籤太長會換行：圓角不要用膠囊形 */
+  .toggle{font-size:12.5px;font-weight:800;border:2px solid var(--ink);background:var(--card);border-radius:999px;padding:2px 10px;cursor:pointer;white-space:nowrap;}
+  .toggle[aria-pressed="true"]{background:var(--sun);}
+  .status{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;}
+  .st{font-size:13px;font-weight:900;border:2px solid var(--line);background:var(--card);border-radius:999px;padding:1px 10px;font-variant-numeric:tabular-nums;}
+  .st.low{border-color:var(--bad);background:var(--bad-bg);color:var(--bad);}
+  h1,h2{margin:0;line-height:1.3;text-wrap:balance;}
+  h1{font-size:26px;font-weight:900;}
+  h2{font-size:21px;font-weight:900;}
+  h1:focus,h2:focus{outline:none;}
+  .en{font-weight:700;font-size:.78em;color:var(--ink-3);}
+  .muted{color:var(--ink-3);}
+  .story{font-size:16.5px;line-height:1.8;margin:8px 0 12px;}
+  .prompt-en{font-weight:800;color:var(--blue);font-size:15px;margin:0 0 10px;}
+  .ic-s{width:28px;height:28px;flex:none;}
+  .ic-m{width:44px;height:44px;flex:none;}
+  .head-row{display:flex;align-items:center;gap:10px;}
+  .events{display:grid;gap:7px;margin:0 0 12px;}
+  .ev{display:flex;gap:9px;align-items:center;border:2px solid var(--line);background:var(--card);border-radius:14px;padding:6px 10px;font-size:14.5px;line-height:1.5;}
+  .ev.bad{border-color:var(--bad);background:var(--bad-bg);}
+  .ev.mix{border-color:#e0b25c;background:var(--mix-bg);}
+  .ev .fx{margin-left:auto;font-weight:900;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:13px;}
+  .choices{display:grid;gap:9px;}
+  .choice{display:flex;align-items:center;gap:10px;text-align:left;width:100%;background:#fff;border:2px solid var(--ink);border-radius:16px;padding:9px 12px;cursor:pointer;
+    box-shadow:var(--shadow-sm);transition:transform .2s var(--ease),background .2s;}
+  .choice:hover{background:#fff8e1;box-shadow:0 8px 16px -8px rgba(43,43,43,.6);}
+  .choice .t{font-size:16px;font-weight:800;line-height:1.4;}
+  .choice .t .en{display:block;font-size:12px;}
+  .letter{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;font-weight:900;font-size:13px;background:var(--sun);}
+  .fb{border:2px solid var(--ink);border-radius:16px;padding:12px 14px;margin-top:4px;}
+  .fb.good{background:var(--ok-bg);} .fb.mix{background:var(--mix-bg);} .fb.bad{background:var(--bad-bg);}
+  .fb .you{font-size:13.5px;color:var(--ink-2);font-weight:700;margin-bottom:4px;}
+  .fb .head{display:flex;align-items:center;gap:8px;margin-bottom:4px;}
+  .fb .head .en{display:block;font-size:13px;}
+  .fb .body{font-size:15.5px;line-height:1.75;}
+  .deltas{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+  .d{font-size:12.5px;font-weight:900;padding:1px 9px;border-radius:999px;border:1.5px solid var(--ink);background:#fff;font-variant-numeric:tabular-nums;}
+  .d.up{background:#d9f0df;} .d.down{background:#fbd9d4;}
+  .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:14px;border:2px solid var(--ink);border-radius:999px;padding:12px 16px;
+    font-size:17px;font-weight:900;background:var(--sun);box-shadow:var(--shadow-sm);cursor:pointer;transition:transform .2s var(--ease);}
+  .btn:hover{filter:brightness(1.04);box-shadow:0 8px 16px -8px rgba(43,43,43,.6);}
+  .btn[disabled]{background:#ece5d3;color:var(--ink-2);cursor:not-allowed;transform:none;box-shadow:none;}
+  .btn.ghost{background:var(--card);}
+  .note{font-size:13.5px;color:var(--ink-2);background:var(--card);border-left:4px solid var(--c);border-radius:8px;padding:7px 11px;margin-top:10px;line-height:1.6;}
+  .result{border:2px solid var(--ink);border-radius:16px;background:#fff;padding:12px 14px;margin-top:4px;font-size:15.5px;line-height:1.75;}
+  .link{display:inline-block;margin-top:12px;font-size:14px;font-weight:700;color:var(--ink-2);}
+  .anim{animation:rise .4s var(--ease);}
+  @keyframes rise{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+  /* 結算、老闆、改變之後、討論 */
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0;}
+  .stat{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:6px 10px;text-align:center;}
+  .stat .k{font-size:13px;font-weight:800;color:var(--ink-2);}
+  .stat .v{font-size:21px;font-weight:900;font-variant-numeric:tabular-nums;}
+  .stat .v.bad{color:var(--bad);}
+  .lines{margin:6px 0 8px;padding-left:1.2em;font-size:15.5px;}
+  .lines li{margin:3px 0;}
+  .box-title{font-weight:900;font-size:17px;margin:14px 0 6px;}
+  .compare{display:grid;gap:8px;}
+  .cmp{border:2px solid var(--ink);border-radius:14px;padding:8px 12px;background:#fff;font-size:14.5px;line-height:1.6;}
+  .cmp .h{display:flex;align-items:center;gap:8px;font-weight:900;font-size:16px;}
+  .cmp ul{margin:2px 0 0;padding-left:1.1em;}
+  .cmp.betel{background:var(--bad-bg);}
+  .quote{border:2px solid var(--ink);border-radius:16px;background:#fff8e1;padding:10px 14px;font-weight:800;font-size:16.5px;margin-top:12px;line-height:1.6;}
+  .src{font-size:12.5px;color:var(--ink-3);margin-top:8px;line-height:1.5;}
+  .policies{display:grid;gap:9px;margin-top:6px;}
+  .pol{position:relative;display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:center;text-align:left;background:#fff;border:2px solid var(--ink);border-radius:16px;
+    padding:9px 44px 9px 12px;cursor:pointer;box-shadow:var(--shadow-sm);transition:transform .2s var(--ease),background .2s;}
+  .pol:hover{background:#fffaf0;}
+  .pol[aria-pressed="true"]{background:#fff3c4;box-shadow:inset 0 0 0 3px var(--sun),var(--shadow-sm);}
+  .pol .ic-s{grid-row:span 3;}
+  .pol .t{font-weight:900;font-size:16px;line-height:1.4;}
+  .pol .cost{font-size:13px;color:var(--ink-2);}
+  .pol .tick{position:absolute;right:10px;top:50%;margin-top:-13px;width:26px;height:26px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;font-weight:900;background:#fff;}
+  .pol[aria-pressed="true"] .tick{background:var(--ok);color:#fff;}
+  .pick-count{font-weight:900;font-size:15px;margin-top:10px;font-variant-numeric:tabular-nums;}
+  .timeline{display:grid;gap:7px;margin-top:8px;}
+  .tl{display:grid;grid-template-columns:50px 1fr;gap:8px;align-items:start;border:2px solid var(--line);border-radius:14px;padding:7px 10px;background:var(--card);}
+  .tl .time{font-weight:900;font-variant-numeric:tabular-nums;font-size:14.5px;}
+  .tl .txt{font-size:14.5px;line-height:1.6;}
+  .tl .lbl{display:inline-block;font-size:12px;font-weight:900;border-radius:999px;padding:0 8px;margin-right:6px;border:1.5px solid var(--ink);}
+  .tl.on{border-color:var(--ok);background:var(--ok-bg);}
+  .tl.on .lbl{background:var(--ok);color:#fff;border-color:var(--ok);}
+  .tl.off .lbl{background:#fff;color:var(--ink-3);border-color:var(--ink-3);}
+  .tl.off .txt{color:var(--ink-2);}
+  .big-msg{font-size:19px;font-weight:900;margin:12px 0 4px;}
+  .qs{display:grid;gap:9px;margin-top:10px;counter-reset:q;}
+  .q{display:grid;grid-template-columns:32px 1fr;gap:10px;align-items:start;border:2px solid var(--ink);border-radius:16px;padding:9px 12px;background:#fff;}
+  .q::before{counter-increment:q;content:counter(q);width:28px;height:28px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;font-weight:900;background:var(--sun);}
+  .q b{display:block;font-size:15.5px;}
+  .q .en{display:block;}
+  .btn-row{display:grid;grid-template-columns:1fr;gap:0;}
+  /* 照鏡子：破斑硬突腫對照圖 */
+  .oral{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;}
+  .oc{background:#fff;border:2px solid var(--ink);border-radius:14px;padding:8px 10px 9px;text-align:center;}
+  .oc img{width:100%;height:auto;display:block;}
+  .oc b{display:block;font-size:15.5px;margin-top:2px;}
+  .oc .pair{display:grid;grid-template-columns:1fr 1fr;font-size:12.5px;font-weight:800;color:var(--ink-2);}
+  .oc span{display:block;font-size:12.5px;color:var(--ink-2);line-height:1.45;}
+  .oc.ok{background:var(--ok-bg);}
+  /* 再開一次：前後比較 */
+  .vs{width:100%;border-collapse:collapse;margin:12px 0 10px;font-size:15px;background:#fff;border:2px solid var(--ink);border-radius:14px;overflow:hidden;}
+  .vs th,.vs td{padding:8px 10px;text-align:left;border-bottom:1.5px solid var(--line);vertical-align:top;}
+  .vs thead th{background:var(--card);font-size:14px;} .vs thead .en{display:block;font-size:11.5px;}
+  .vs tbody th{font-weight:800;color:var(--ink-2);white-space:nowrap;width:5.5em;}
+  .vs td.better{color:var(--ok);font-weight:900;} .vs td.worse{color:var(--bad);font-weight:900;}
+  .vs tr:last-child th,.vs tr:last-child td{border-bottom:0;}
+  /* 今天的目標 */
+  .goals{display:grid;gap:6px;margin:10px 0 4px;}
+  .goal{display:flex;align-items:center;gap:9px;border:2px solid var(--line);background:var(--card);border-radius:12px;padding:6px 10px;font-weight:800;font-size:15px;}
+  .goal .mk{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--ink);font-size:13px;font-weight:900;}
+  .goal.ok .mk{background:var(--ok);color:#fff;border-color:var(--ok);}
+  .goal.no .mk{background:#fff;color:var(--bad);border-color:var(--bad);}
+  .goal .why{margin-left:auto;font-size:12.5px;font-weight:700;color:var(--ink-2);text-align:right;}
+
+  /* 直放、手機：上面開車、下面選項 */
+  @media (orientation:portrait),(max-width:760px){
+    .app{grid-template-columns:1fr;grid-template-rows:46% 54%;}
+    .panel{border-left:0;border-top:4px solid var(--ink);padding:14px 14px 22px;}
+    h1{font-size:22px;} h2{font-size:19px;}
+    .story{font-size:15.5px;margin:6px 0 10px;}
+    .bubble{font-size:13.5px;top:11%;max-width:72%;padding:5px 10px;gap:7px;border-width:2px;border-radius:14px;}
+    .bubble img{width:22px;height:22px;}
+    .ff{font-size:14px;padding:4px 12px;border-width:2px;}
+  }
+  @media (orientation:portrait) and (max-width:600px){
+    .app{grid-template-rows:40% 60%;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .anim,.flash.go,.splash.go,.shake.rumble{animation:none !important;}
+  }
+
+  /* 紙本版 */
+  body.printing{overflow:auto;background:#fff;}
+  .print{background:#fff;color:#000;max-width:800px;margin:0 auto;padding:10px 8px;font-size:12.5px;line-height:1.5;}
+  .print h1{font-size:22px;margin:0 0 4px;}
+  .print h2{font-size:15px;margin:12px 0 5px;border-bottom:2px solid #000;padding-bottom:2px;break-after:avoid;page-break-after:avoid;}
+  .print table{width:100%;border-collapse:collapse;margin:4px 0;}
+  .print th,.print td{border:1px solid #777;padding:3px 5px;vertical-align:top;text-align:left;}
+  .print th{background:#f1ece0;}
+  .print .fxp{color:#444;font-size:12px;}
+  .print .scn{break-inside:avoid;margin-bottom:6px;}
+  .print .tools{display:flex;gap:8px;margin:8px 0 12px;}
+  .print .tools button{border:2px solid #000;border-radius:999px;background:#ffd34d;padding:4px 14px;font-weight:800;cursor:pointer;}
+  .print .oral{grid-template-columns:repeat(6,1fr);gap:4px;}
+  .print .oc{padding:4px;border-width:1px;border-radius:8px;}
+  .print .oc b{font-size:12px;} .print .oc span,.print .oc .pair{font-size:9.5px;}
+  @media print{
+    body{background:#fff !important;}
+    .print .tools{display:none;}
+    @page{size:A4;margin:12mm;}
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="view" aria-hidden="true">
+    <div class="shake" id="shake">
+      <canvas id="road"></canvas>
+      <div class="dash-band"></div>
+      <svg id="dash" viewBox="0 0 1000 300" preserveAspectRatio="xMidYMax meet">
+        <defs>
+          <filter id="wobD" filterUnits="userSpaceOnUse" x="-20" y="-20" width="1040" height="340"><feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G"/></filter>
+        </defs>
+        <g filter="url(#wobD)">
+          <path d="M-30 310 L-30 118 Q500 52 1030 118 L1030 310 Z" fill="#454b59" stroke="#2b2b2b" stroke-width="7"/>
+          <path d="M30 310 L30 150 Q500 96 970 150 L970 310 Z" fill="#525969" stroke="#2b2b2b" stroke-width="3" opacity=".9"/>
+          <circle cx="185" cy="178" r="86" fill="#f7f1e1" stroke="#2b2b2b" stroke-width="7"/>
+          <path d="M110.5 221 A86 86 0 0 1 99 178" fill="none" stroke="#d64545" stroke-width="14"/>
+          <path d="M99 178 A86 86 0 0 1 124.2 117.2" fill="none" stroke="#f0a43a" stroke-width="14"/>
+          <path d="M124.2 117.2 A86 86 0 0 1 259.5 221" fill="none" stroke="#5aa86a" stroke-width="14"/>
+          <rect x="410" y="30" width="180" height="70" rx="14" fill="#1d2433" stroke="#2b2b2b" stroke-width="6"/>
+          <rect x="680" y="96" width="282" height="172" rx="18" fill="#f7f1e1" stroke="#2b2b2b" stroke-width="7"/>
+          <rect x="802" y="168" width="140" height="18" rx="9" fill="#e6dcc4" stroke="#2b2b2b" stroke-width="3"/>
+        </g>
+        <g id="needle" transform="rotate(0 185 178)"><path d="M185 178 L185 108" stroke="#2b2b2b" stroke-width="8" stroke-linecap="round"/></g>
+        <circle cx="185" cy="178" r="10" fill="#2b2b2b"/>
+        <text id="aNum" x="185" y="226" text-anchor="middle" font-size="32" font-weight="900" fill="#2b2b2b" font-family="Arial,sans-serif">50</text>
+        <text x="185" y="292" text-anchor="middle" font-size="22" font-weight="900" fill="#f7f1e1" font-family="PingFang TC,Microsoft JhengHei,sans-serif">精神 Alertness</text>
+        <text id="clk" x="500" y="81" text-anchor="middle" font-size="44" font-weight="900" fill="#7cf0b2" font-family="Menlo,Consolas,monospace">03:00</text>
+        <text x="500" y="128" text-anchor="middle" font-size="20" font-weight="800" fill="#e9e2cf" font-family="PingFang TC,Microsoft JhengHei,sans-serif" id="ddl">期限 08:00</text>
+        <text x="700" y="140" font-size="22" font-weight="900" fill="#2b2b2b" font-family="PingFang TC,Microsoft JhengHei,sans-serif">時間</text>
+        <text id="tBuf" x="942" y="141" text-anchor="end" font-size="30" font-weight="900" fill="#2b2b2b" font-family="PingFang TC,Microsoft JhengHei,sans-serif">早 30 分</text>
+        <text x="700" y="185" font-size="22" font-weight="900" fill="#2b2b2b" font-family="PingFang TC,Microsoft JhengHei,sans-serif">口腔</text>
+        <rect id="mBar" x="804" y="170" width="136" height="14" rx="7" fill="#d9467a"/>
+        <text x="700" y="243" font-size="22" font-weight="900" fill="#2b2b2b" font-family="PingFang TC,Microsoft JhengHei,sans-serif">檳榔</text>
+        <image id="qIco" x="800" y="206" width="48" height="48"/>
+        <text id="bNum" x="942" y="244" text-anchor="end" font-size="30" font-weight="900" fill="#2b2b2b" font-family="Arial,sans-serif">0 顆</text>
+        <g id="lampHeart" opacity=".18"><path d="M330 110 C330 92 352 88 360 104 C368 88 390 92 390 110 C390 130 360 146 360 146 C360 146 330 130 330 110 Z" fill="#e8222a" stroke="#2b2b2b" stroke-width="4"/></g>
+        <image id="lampToilet" x="616" y="84" width="46" height="46" opacity=".18"/>
+        <path id="lampTurn" d="M612 150 H636 V138 L664 156 L636 174 V162 H612 Z" fill="#3ccf6e" stroke="#2b2b2b" stroke-width="4" stroke-linejoin="round" opacity=".15"/>
+        <g id="wheel" transform="rotate(0 500 372)">
+          <circle cx="500" cy="372" r="206" fill="none" stroke="#2b2b2b" stroke-width="44"/>
+          <circle cx="500" cy="372" r="206" fill="none" stroke="#5d6372" stroke-width="30"/>
+          <path d="M500 372 L320 300 M500 372 L680 300" stroke="#2b2b2b" stroke-width="40" stroke-linecap="round"/>
+          <path d="M500 372 L320 300 M500 372 L680 300" stroke="#5d6372" stroke-width="26" stroke-linecap="round"/>
+          <circle cx="500" cy="372" r="64" fill="#5d6372" stroke="#2b2b2b" stroke-width="7"/>
+        </g>
+      </svg>
+      <div class="frost" id="frost"></div>
+      <div class="warm" id="warm"></div>
+      <div class="splash" id="splash"></div>
+      <div class="dim" id="dim"></div>
+      <div class="bubble" id="bubble"><span id="bubIco"></span><span id="bubTxt"></span></div>
+      <div class="ff" id="ff"></div>
+      <div class="black" id="black"><div id="blackTxt"></div></div>
+      <div class="flash" id="flash"></div>
+      <div class="lid top" id="lidT"></div>
+      <div class="lid bot" id="lidB"></div>
+    </div>
+  </div>
+  <main class="panel" id="panel"></main>
+</div>
+
+<script>
+/* 手繪圖示（game_driver.js 產生，筆觸同簡報） */
+var ICONS = {"truck":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0id29iIiBmaWx0ZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9Ii0yMCIgeT0iLTIwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuMDIyIiBudW1PY3RhdmVzPSIyIiBzZWVkPSIzMSIgcmVzdWx0PSJuIi8+PGZlRGlzcGxhY2VtZW50TWFwIGluPSJTb3VyY2VHcmFwaGljIiBpbjI9Im4iIHNjYWxlPSI1IiB4Q2hhbm5lbFNlbGVjdG9yPSJSIiB5Q2hhbm5lbFNlbGVjdG9yPSJHIi8+PC9maWx0ZXI+PC9kZWZzPjxnIGZpbHRlcj0idXJsKCN3b2IpIj48cGF0aCBkPSJNMTQgNTAgSDk0IFExMDAgNTAgMTAwIDU2IFYxMDYgUTEwMCAxMTIgOTQgMTEyIEgxNCBROCAxMTIgOCAxMDYgVjU2IFE4IDUwIDE0IDUwIFoiIGZpbGw9IiNEOUQ5RDkiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDYgNikiLz48cGF0aCBkPSJNMTQgNTAgSDk0IFExMDAgNTAgMTAwIDU2IFYxMDYgUTEwMCAxMTIgOTQgMTEyIEgxNCBROCAxMTIgOCAxMDYgVjU2IFE4IDUwIDE0IDUwIFoiIGZpbGw9IiNCRkRERjUiLz48cGF0aCBkPSJNMTQgNTAgSDk0IFExMDAgNTAgMTAwIDU2IFYxMDYgUTEwMCAxMTIgOTQgMTEyIEgxNCBROCAxMTIgOCAxMDYgVjU2IFE4IDUwIDE0IDUwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMTAwIDY2IEwxMjggNjYgTDE0OCA4OCBMMTQ4IDExMiBMMTAwIDExMiBaIiBmaWxsPSIjRDlEOUQ5IiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2IDYpIi8+PHBhdGggZD0iTTEwMCA2NiBMMTI4IDY2IEwxNDggODggTDE0OCAxMTIgTDEwMCAxMTIgWiIgZmlsbD0iI0ZGQzI3QSIvPjxwYXRoIGQ9Ik0xMDAgNjYgTDEyOCA2NiBMMTQ4IDg4IEwxNDggMTEyIEwxMDAgMTEyIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMTA4IDcyIEwxMjYgNzIgTDEzOCA4OCBMMTA4IDg4IFoiIGZpbGw9IiNGRkZGRkYiLz48cGF0aCBkPSJNMTA4IDcyIEwxMjYgNzIgTDEzOCA4OCBMMTA4IDg4IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIzLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0yMyAxMTYgYTEzIDEzIDAgMSAwIDI2IDAgYTEzIDEzIDAgMSAwIC0yNiAwIFoiIGZpbGw9IiNFNEU0RTQiLz48cGF0aCBkPSJNMjMgMTE2IGExMyAxMyAwIDEgMCAyNiAwIGExMyAxMyAwIDEgMCAtMjYgMCBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTExMSAxMTYgYTEzIDEzIDAgMSAwIDI2IDAgYTEzIDEzIDAgMSAwIC0yNiAwIFoiIGZpbGw9IiNFNEU0RTQiLz48cGF0aCBkPSJNMTExIDExNiBhMTMgMTMgMCAxIDAgMjYgMCBhMTMgMTMgMCAxIDAgLTI2IDAgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjM2IiBjeT0iMTE2IiByPSI0IiBmaWxsPSIjM2EzYTNhIi8+PGNpcmNsZSBjeD0iMTI0IiBjeT0iMTE2IiByPSI0IiBmaWxsPSIjM2EzYTNhIi8+PHBhdGggZD0iTTE4IDYyIEg5MCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjN0ZBM0Q2IiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvZz48L3N2Zz4=",
+"office":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0id29iIiBmaWx0ZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9Ii0yMCIgeT0iLTIwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuMDIyIiBudW1PY3RhdmVzPSIyIiBzZWVkPSIzMiIgcmVzdWx0PSJuIi8+PGZlRGlzcGxhY2VtZW50TWFwIGluPSJTb3VyY2VHcmFwaGljIiBpbjI9Im4iIHNjYWxlPSI1IiB4Q2hhbm5lbFNlbGVjdG9yPSJSIiB5Q2hhbm5lbFNlbGVjdG9yPSJHIi8+PC9maWx0ZXI+PC9kZWZzPjxnIGZpbHRlcj0idXJsKCN3b2IpIj48cGF0aCBkPSJNMzYgMzQgSDEyNCBRMTMwIDM0IDEzMCA0MCBWOTQgUTEzMCAxMDAgMTI0IDEwMCBIMzYgUTMwIDEwMCAzMCA5NCBWNDAgUTMwIDM0IDM2IDM0IFoiIGZpbGw9IiNGRkZGRkYiLz48cGF0aCBkPSJNMzYgMzQgSDEyNCBRMTMwIDM0IDEzMCA0MCBWOTQgUTEzMCAxMDAgMTI0IDEwMCBIMzYgUTMwIDEwMCAzMCA5NCBWNDAgUTMwIDM0IDM2IDM0IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNNDEgNDIgSDExOSBRMTIyIDQyIDEyMiA0NSBWODkgUTEyMiA5MiAxMTkgOTIgSDQxIFEzOCA5MiAzOCA4OSBWNDUgUTM4IDQyIDQxIDQyIFoiIGZpbGw9IiNCRkRERjUiLz48cGF0aCBkPSJNNDEgNDIgSDExOSBRMTIyIDQyIDEyMiA0NSBWODkgUTEyMiA5MiAxMTkgOTIgSDQxIFEzOCA5MiAzOCA4OSBWNDUgUTM4IDQyIDQxIDQyIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMTggMTAwIEwxNDIgMTAwIEwxMzQgMTE0IEwyNiAxMTQgWiIgZmlsbD0iI0Q3RERFMyIvPjxwYXRoIGQ9Ik0xOCAxMDAgTDE0MiAxMDAgTDEzNCAxMTQgTDI2IDExNCBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTEwIDEzMiBIMTUwIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9nPjwvc3ZnPg==",
+"coffee":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0id29iIiBmaWx0ZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9Ii0yMCIgeT0iLTIwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuMDIyIiBudW1PY3RhdmVzPSIyIiBzZWVkPSIzMyIgcmVzdWx0PSJuIi8+PGZlRGlzcGxhY2VtZW50TWFwIGluPSJTb3VyY2VHcmFwaGljIiBpbjI9Im4iIHNjYWxlPSI1IiB4Q2hhbm5lbFNlbGVjdG9yPSJSIiB5Q2hhbm5lbFNlbGVjdG9yPSJHIi8+PC9maWx0ZXI+PC9kZWZzPjxnIGZpbHRlcj0idXJsKCN3b2IpIj48cGF0aCBkPSJNMzggNjIgTDExOCA2MiBMMTA4IDEzMCBRMTA2IDEzOCA5OCAxMzggTDU4IDEzOCBRNTAgMTM4IDQ4IDEzMCBaIiBmaWxsPSIjRDlEOUQ5IiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2IDYpIi8+PHBhdGggZD0iTTM4IDYyIEwxMTggNjIgTDEwOCAxMzAgUTEwNiAxMzggOTggMTM4IEw1OCAxMzggUTUwIDEzOCA0OCAxMzAgWiIgZmlsbD0iI0ZGRkZGRiIvPjxwYXRoIGQ9Ik0zOCA2MiBMMTE4IDYyIEwxMDggMTMwIFExMDYgMTM4IDk4IDEzOCBMNTggMTM4IFE1MCAxMzggNDggMTMwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNNDEgNTAgSDExNSBRMTIwIDUwIDEyMCA1NSBWNTkgUTEyMCA2NCAxMTUgNjQgSDQxIFEzNiA2NCAzNiA1OSBWNTUgUTM2IDUwIDQxIDUwIFoiIGZpbGw9IiNCMDdBNEYiLz48cGF0aCBkPSJNNDEgNTAgSDExNSBRMTIwIDUwIDEyMCA1NSBWNTkgUTEyMCA2NCAxMTUgNjQgSDQxIFEzNiA2NCAzNiA1OSBWNTUgUTM2IDUwIDQxIDUwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNNDQgODYgTDExMiA4NiBMMTA5IDEwOCBMNDcgMTA4IFoiIGZpbGw9IiNFN0M5QTYiLz48cGF0aCBkPSJNNDQgODYgTDExMiA4NiBMMTA5IDEwOCBMNDcgMTA4IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNNjYgMzggUTU4IDI4IDY2IDE4IE04NCA0MCBRNzYgMjggODQgMTYgTTEwMCAzOCBROTQgMzAgMTAwIDIyIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9nPjwvc3ZnPg==",
+"quid":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0id29iIiBmaWx0ZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9Ii0yMCIgeT0iLTIwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuMDIyIiBudW1PY3RhdmVzPSIyIiBzZWVkPSIzNCIgcmVzdWx0PSJuIi8+PGZlRGlzcGxhY2VtZW50TWFwIGluPSJTb3VyY2VHcmFwaGljIiBpbjI9Im4iIHNjYWxlPSI1IiB4Q2hhbm5lbFNlbGVjdG9yPSJSIiB5Q2hhbm5lbFNlbGVjdG9yPSJHIi8+PC9maWx0ZXI+PC9kZWZzPjxnIGZpbHRlcj0idXJsKCN3b2IpIj48cGF0aCBkPSJNMzAgOTIgUTM2IDUwIDgwIDQ2IFExMjYgNTAgMTMyIDkyIFExMTggMTIyIDgwIDEyNCBRNDIgMTIyIDMwIDkyIFoiIGZpbGw9IiNEOUQ5RDkiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDYgNikiLz48cGF0aCBkPSJNMzAgOTIgUTM2IDUwIDgwIDQ2IFExMjYgNTAgMTMyIDkyIFExMTggMTIyIDgwIDEyNCBRNDIgMTIyIDMwIDkyIFoiIGZpbGw9IiM5Q0QzQTIiLz48cGF0aCBkPSJNMzAgOTIgUTM2IDUwIDgwIDQ2IFExMjYgNTAgMTMyIDkyIFExMTggMTIyIDgwIDEyNCBRNDIgMTIyIDMwIDkyIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNNDggODggUTgwIDU4IDExNCA4OCIgZmlsbD0iI0JGRTNCNCIvPjxwYXRoIGQ9Ik00OCA4OCBRODAgNTggMTE0IDg4IiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTY0IDg0IGExOCAxMyAwIDEgMCAzNiAwIGExOCAxMyAwIDEgMCAtMzYgMCBaIiBmaWxsPSIjRTlFMkE2Ii8+PHBhdGggZD0iTTY0IDg0IGExOCAxMyAwIDEgMCAzNiAwIGExOCAxMyAwIDEgMCAtMzYgMCBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNNTAgMTA4IFE4MCA5NiAxMTIgMTA4IiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9nPjwvc3ZnPg==",
+"toilet":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0id29iIiBmaWx0ZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9Ii0yMCIgeT0iLTIwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuMDIyIiBudW1PY3RhdmVzPSIyIiBzZWVkPSIzNSIgcmVzdWx0PSJuIi8+PGZlRGlzcGxhY2VtZW50TWFwIGluPSJTb3VyY2VHcmFwaGljIiBpbjI9Im4iIHNjYWxlPSI1IiB4Q2hhbm5lbFNlbGVjdG9yPSJSIiB5Q2hhbm5lbFNlbGVjdG9yPSJHIi8+PC9maWx0ZXI+PC9kZWZzPjxnIGZpbHRlcj0idXJsKCN3b2IpIj48cGF0aCBkPSJNMzggMjAgSDEyMiBRMTM0IDIwIDEzNCAzMiBWMTI4IFExMzQgMTQwIDEyMiAxNDAgSDM4IFEyNiAxNDAgMjYgMTI4IFYzMiBRMjYgMjAgMzggMjAgWiIgZmlsbD0iI0Q5RDlEOSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNiA2KSIvPjxwYXRoIGQ9Ik0zOCAyMCBIMTIyIFExMzQgMjAgMTM0IDMyIFYxMjggUTEzNCAxNDAgMTIyIDE0MCBIMzggUTI2IDE0MCAyNiAxMjggVjMyIFEyNiAyMCAzOCAyMCBaIiBmaWxsPSIjRkZGRkZGIi8+PHBhdGggZD0iTTM4IDIwIEgxMjIgUTEzNCAyMCAxMzQgMzIgVjEyOCBRMTM0IDE0MCAxMjIgMTQwIEgzOCBRMjYgMTQwIDI2IDEyOCBWMzIgUTI2IDIwIDM4IDIwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNNDkgNDYgYTkgOSAwIDEgMCAxOCAwIGE5IDkgMCAxIDAgLTE4IDAgWiIgZmlsbD0iIzlEQzNFQSIvPjxwYXRoIGQ9Ik00OSA0NiBhOSA5IDAgMSAwIDE4IDAgYTkgOSAwIDEgMCAtMTggMCBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNNDYgMTEyIEw0NiA3MCBRNDYgNjAgNTggNjAgUTcwIDYwIDcwIDcwIEw3MCAxMTIgWiIgZmlsbD0iIzlEQzNFQSIvPjxwYXRoIGQ9Ik00NiAxMTIgTDQ2IDcwIFE0NiA2MCA1OCA2MCBRNzAgNjAgNzAgNzAgTDcwIDExMiBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNOTMgNDYgYTkgOSAwIDEgMCAxOCAwIGE5IDkgMCAxIDAgLTE4IDAgWiIgZmlsbD0iI0Y0OUFCMyIvPjxwYXRoIGQ9Ik05MyA0NiBhOSA5IDAgMSAwIDE4IDAgYTkgOSAwIDEgMCAtMTggMCBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNODggMTEyIEw5NCA2NCBROTYgNTggMTAyIDU4IFExMDggNTggMTEwIDY0IEwxMTYgMTEyIFoiIGZpbGw9IiNGNDlBQjMiLz48cGF0aCBkPSJNODggMTEyIEw5NCA2NCBROTYgNTggMTAyIDU4IFExMDggNTggMTEwIDY0IEwxMTYgMTEyIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIzLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik04MCAzNiBWMTI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9nPjwvc3ZnPg==",
+"snow":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0id29iIiBmaWx0ZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9Ii0yMCIgeT0iLTIwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuMDIyIiBudW1PY3RhdmVzPSIyIiBzZWVkPSIzNiIgcmVzdWx0PSJuIi8+PGZlRGlzcGxhY2VtZW50TWFwIGluPSJTb3VyY2VHcmFwaGljIiBpbjI9Im4iIHNjYWxlPSI1IiB4Q2hhbm5lbFNlbGVjdG9yPSJSIiB5Q2hhbm5lbFNlbGVjdG9yPSJHIi8+PC9maWx0ZXI+PC9kZWZzPjxnIGZpbHRlcj0idXJsKCN3b2IpIj48cGF0aCBkPSJNODAgMTggVjE0MiBNMjYgNDkgTDEzNCAxMTEgTTI2IDExMSBMMTM0IDQ5IiBmaWxsPSJub25lIiBzdHJva2U9IiM1QjhGRDEiIHN0cm9rZS13aWR0aD0iNyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTY2IDMwIEw4MCA0NCBMOTQgMzAgTTY2IDEzMCBMODAgMTE2IEw5NCAxMzAgTTMwIDY2IEw0NiA2MiBMNDIgNDYgTTExOCAxMTQgTDExNCA5OCBMMTMwIDk0IE00MiAxMTQgTDQ2IDk4IEwzMCA5NCBNMTMwIDY2IEwxMTQgNjIgTDExOCA0NiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNUI4RkQxIiBzdHJva2Utd2lkdGg9IjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvZz48L3N2Zz4=",
+"clock":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0id29iIiBmaWx0ZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9Ii0yMCIgeT0iLTIwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuMDIyIiBudW1PY3RhdmVzPSIyIiBzZWVkPSIzNyIgcmVzdWx0PSJuIi8+PGZlRGlzcGxhY2VtZW50TWFwIGluPSJTb3VyY2VHcmFwaGljIiBpbjI9Im4iIHNjYWxlPSI1IiB4Q2hhbm5lbFNlbGVjdG9yPSJSIiB5Q2hhbm5lbFNlbGVjdG9yPSJHIi8+PC9maWx0ZXI+PC9kZWZzPjxnIGZpbHRlcj0idXJsKCN3b2IpIj48cGF0aCBkPSJNMjQgODIgYTU2IDU2IDAgMSAwIDExMiAwIGE1NiA1NiAwIDEgMCAtMTEyIDAgWiIgZmlsbD0iI0Q5RDlEOSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNiA2KSIvPjxwYXRoIGQ9Ik0yNCA4MiBhNTYgNTYgMCAxIDAgMTEyIDAgYTU2IDU2IDAgMSAwIC0xMTIgMCBaIiBmaWxsPSIjRkZGRkZGIi8+PHBhdGggZD0iTTI0IDgyIGE1NiA1NiAwIDEgMCAxMTIgMCBhNTYgNTYgMCAxIDAgLTExMiAwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNODAgODIgVjQ2IE04MCA4MiBMMTA0IDk2IiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PGNpcmNsZSBjeD0iODAiIGN5PSI4MiIgcj0iNiIgZmlsbD0iIzNhM2EzYSIvPjxwYXRoIGQ9Ik04MCAzMCBWMzggTTgwIDEyNiBWMTM0IE0yOCA4MiBIMzYgTTEyNCA4MiBIMTMyIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9nPjwvc3ZnPg==",
+"warn":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0id29iIiBmaWx0ZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9Ii0yMCIgeT0iLTIwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuMDIyIiBudW1PY3RhdmVzPSIyIiBzZWVkPSIzOCIgcmVzdWx0PSJuIi8+PGZlRGlzcGxhY2VtZW50TWFwIGluPSJTb3VyY2VHcmFwaGljIiBpbjI9Im4iIHNjYWxlPSI1IiB4Q2hhbm5lbFNlbGVjdG9yPSJSIiB5Q2hhbm5lbFNlbGVjdG9yPSJHIi8+PC9maWx0ZXI+PC9kZWZzPjxnIGZpbHRlcj0idXJsKCN3b2IpIj48cGF0aCBkPSJNODAgMTggTDE0NiAxMzYgTDE0IDEzNiBaIiBmaWxsPSIjRDlEOUQ5IiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2IDYpIi8+PHBhdGggZD0iTTgwIDE4IEwxNDYgMTM2IEwxNCAxMzYgWiIgZmlsbD0iI0ZGRTM4QSIvPjxwYXRoIGQ9Ik04MCAxOCBMMTQ2IDEzNiBMMTQgMTM2IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNODAgNjAgVjEwMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEwIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48Y2lyY2xlIGN4PSI4MCIgY3k9IjExOCIgcj0iNyIgZmlsbD0iIzNhM2EzYSIvPjwvZz48L3N2Zz4=",
+"mirror":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0id29iIiBmaWx0ZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9Ii0yMCIgeT0iLTIwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuMDIyIiBudW1PY3RhdmVzPSIyIiBzZWVkPSIzOSIgcmVzdWx0PSJuIi8+PGZlRGlzcGxhY2VtZW50TWFwIGluPSJTb3VyY2VHcmFwaGljIiBpbjI9Im4iIHNjYWxlPSI1IiB4Q2hhbm5lbFNlbGVjdG9yPSJSIiB5Q2hhbm5lbFNlbGVjdG9yPSJHIi8+PC9maWx0ZXI+PC9kZWZzPjxnIGZpbHRlcj0idXJsKCN3b2IpIj48cGF0aCBkPSJNMjQgNjIgYTQ2IDUwIDAgMSAwIDkyIDAgYTQ2IDUwIDAgMSAwIC05MiAwIFoiIGZpbGw9IiNEOUQ5RDkiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDYgNikiLz48cGF0aCBkPSJNMjQgNjIgYTQ2IDUwIDAgMSAwIDkyIDAgYTQ2IDUwIDAgMSAwIC05MiAwIFoiIGZpbGw9IiNCRkRERjUiLz48cGF0aCBkPSJNMjQgNjIgYTQ2IDUwIDAgMSAwIDkyIDAgYTQ2IDUwIDAgMSAwIC05MiAwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMzYgNjIgYTM0IDM4IDAgMSAwIDY4IDAgYTM0IDM4IDAgMSAwIC02OCAwIFoiIGZpbGw9IiNGRkZGRkYiLz48cGF0aCBkPSJNMzYgNjIgYTM0IDM4IDAgMSAwIDY4IDAgYTM0IDM4IDAgMSAwIC02OCAwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNNTIgNDYgUTYwIDM2IDcyIDM2IiBmaWxsPSJub25lIiBzdHJva2U9IiM5REMzRUEiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTk2IDEwMiBMMTM2IDE0MiBMMTI2IDE1MCBMODggMTEwIFoiIGZpbGw9IiNCMDdBNEYiLz48cGF0aCBkPSJNOTYgMTAyIEwxMzYgMTQyIEwxMjYgMTUwIEw4OCAxMTAgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvZz48L3N2Zz4=",
+"hospital":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0id29iIiBmaWx0ZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9Ii0yMCIgeT0iLTIwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuMDIyIiBudW1PY3RhdmVzPSIyIiBzZWVkPSI0MCIgcmVzdWx0PSJuIi8+PGZlRGlzcGxhY2VtZW50TWFwIGluPSJTb3VyY2VHcmFwaGljIiBpbjI9Im4iIHNjYWxlPSI1IiB4Q2hhbm5lbFNlbGVjdG9yPSJSIiB5Q2hhbm5lbFNlbGVjdG9yPSJHIi8+PC9maWx0ZXI+PC9kZWZzPjxnIGZpbHRlcj0idXJsKCN3b2IpIj48cGF0aCBkPSJNMzAgNDAgSDEzMCBRMTM2IDQwIDEzNiA0NiBWMTM0IFExMzYgMTQwIDEzMCAxNDAgSDMwIFEyNCAxNDAgMjQgMTM0IFY0NiBRMjQgNDAgMzAgNDAgWiIgZmlsbD0iI0Q5RDlEOSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNiA2KSIvPjxwYXRoIGQ9Ik0zMCA0MCBIMTMwIFExMzYgNDAgMTM2IDQ2IFYxMzQgUTEzNiAxNDAgMTMwIDE0MCBIMzAgUTI0IDE0MCAyNCAxMzQgVjQ2IFEyNCA0MCAzMCA0MCBaIiBmaWxsPSIjRkZGRkZGIi8+PHBhdGggZD0iTTMwIDQwIEgxMzAgUTEzNiA0MCAxMzYgNDYgVjEzNCBRMTM2IDE0MCAxMzAgMTQwIEgzMCBRMjQgMTQwIDI0IDEzNCBWNDYgUTI0IDQwIDMwIDQwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNNzAgNTggaDIwIHYyMCBoMjAgdjIwIGgtMjAgdjIwIGgtMjAgdi0yMCBoLTIwIHYtMjAgaDIwIFoiIGZpbGw9IiNFODIyMkEiLz48cGF0aCBkPSJNNzAgNTggaDIwIHYyMCBoMjAgdjIwIGgtMjAgdjIwIGgtMjAgdi0yMCBoLTIwIHYtMjAgaDIwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMTQgMTQwIEgxNDYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L2c+PC9zdmc+",
+"nap":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0id29iIiBmaWx0ZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9Ii0yMCIgeT0iLTIwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuMDIyIiBudW1PY3RhdmVzPSIyIiBzZWVkPSI0MSIgcmVzdWx0PSJuIi8+PGZlRGlzcGxhY2VtZW50TWFwIGluPSJTb3VyY2VHcmFwaGljIiBpbjI9Im4iIHNjYWxlPSI1IiB4Q2hhbm5lbFNlbGVjdG9yPSJSIiB5Q2hhbm5lbFNlbGVjdG9yPSJHIi8+PC9maWx0ZXI+PC9kZWZzPjxnIGZpbHRlcj0idXJsKCN3b2IpIj48cGF0aCBkPSJNNDQgNzggSDExNiBRMTQyIDc4IDE0MiAxMDQgVjEwNiBRMTQyIDEzMiAxMTYgMTMyIEg0NCBRMTggMTMyIDE4IDEwNiBWMTA0IFExOCA3OCA0NCA3OCBaIiBmaWxsPSIjRDlEOUQ5IiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2IDYpIi8+PHBhdGggZD0iTTQ0IDc4IEgxMTYgUTE0MiA3OCAxNDIgMTA0IFYxMDYgUTE0MiAxMzIgMTE2IDEzMiBINDQgUTE4IDEzMiAxOCAxMDYgVjEwNCBRMTggNzggNDQgNzggWiIgZmlsbD0iI0Q5QzlFRSIvPjxwYXRoIGQ9Ik00NCA3OCBIMTE2IFExNDIgNzggMTQyIDEwNCBWMTA2IFExNDIgMTMyIDExNiAxMzIgSDQ0IFExOCAxMzIgMTggMTA2IFYxMDQgUTE4IDc4IDQ0IDc4IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNNDAgMTA0IFE4MCA5NCAxMjAgMTA0IiBmaWxsPSJub25lIiBzdHJva2U9IiNBMDhDQzgiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTkyIDI0IEgxMjAgTDkyIDUyIEgxMjAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNNjAgNDYgSDgwIEw2MCA2NiBIODAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L2c+PC9zdmc+",
+"wind":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0id29iIiBmaWx0ZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9Ii0yMCIgeT0iLTIwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuMDIyIiBudW1PY3RhdmVzPSIyIiBzZWVkPSI0MiIgcmVzdWx0PSJuIi8+PGZlRGlzcGxhY2VtZW50TWFwIGluPSJTb3VyY2VHcmFwaGljIiBpbjI9Im4iIHNjYWxlPSI1IiB4Q2hhbm5lbFNlbGVjdG9yPSJSIiB5Q2hhbm5lbFNlbGVjdG9yPSJHIi8+PC9maWx0ZXI+PC9kZWZzPjxnIGZpbHRlcj0idXJsKCN3b2IpIj48cGF0aCBkPSJNMjIgMTE4IEwzOCAzNiBMMTM4IDM2IEwxMzggMTE4IFoiIGZpbGw9IiNEOUQ5RDkiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDYgNikiLz48cGF0aCBkPSJNMjIgMTE4IEwzOCAzNiBMMTM4IDM2IEwxMzggMTE4IFoiIGZpbGw9IiNCRkRERjUiLz48cGF0aCBkPSJNMjIgMTE4IEwzOCAzNiBMMTM4IDM2IEwxMzggMTE4IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMzAgMTE4IEgxMzgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNNTIgNjIgUTgwIDUwIDEwOCA2MiBRMTIyIDY4IDEyOCA2MCBNNDYgODYgUTc4IDc0IDExNCA4OCBNNTYgMTA0IFE3NiA5OCA5NiAxMDYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzVCOEZEMSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L2c+PC9zdmc+",
+"shoe":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0id29iIiBmaWx0ZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9Ii0yMCIgeT0iLTIwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuMDIyIiBudW1PY3RhdmVzPSIyIiBzZWVkPSI0MyIgcmVzdWx0PSJuIi8+PGZlRGlzcGxhY2VtZW50TWFwIGluPSJTb3VyY2VHcmFwaGljIiBpbjI9Im4iIHNjYWxlPSI1IiB4Q2hhbm5lbFNlbGVjdG9yPSJSIiB5Q2hhbm5lbFNlbGVjdG9yPSJHIi8+PC9maWx0ZXI+PC9kZWZzPjxnIGZpbHRlcj0idXJsKCN3b2IpIj48cGF0aCBkPSJNMjAgMTEyIEwyNCA3MCBRNDIgNzYgNjAgNjYgTDcyIDU0IFE5OCA4OCAxMzIgOTQgUTE0NiA5OCAxNDYgMTEyIEwxNDYgMTIwIEwyMCAxMjAgWiIgZmlsbD0iI0Q5RDlEOSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNiA2KSIvPjxwYXRoIGQ9Ik0yMCAxMTIgTDI0IDcwIFE0MiA3NiA2MCA2NiBMNzIgNTQgUTk4IDg4IDEzMiA5NCBRMTQ2IDk4IDE0NiAxMTIgTDE0NiAxMjAgTDIwIDEyMCBaIiBmaWxsPSIjRkZDMjdBIi8+PHBhdGggZD0iTTIwIDExMiBMMjQgNzAgUTQyIDc2IDYwIDY2IEw3MiA1NCBROTggODggMTMyIDk0IFExNDYgOTggMTQ2IDExMiBMMTQ2IDEyMCBMMjAgMTIwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMjAgMTIwIEgxNDYgVjEzMCBRMTQ2IDEzOCAxMzggMTM4IEgyOCBRMjAgMTM4IDIwIDEzMCBaIiBmaWxsPSIjRkZGRkZGIi8+PHBhdGggZD0iTTIwIDEyMCBIMTQ2IFYxMzAgUTE0NiAxMzggMTM4IDEzOCBIMjggUTIwIDEzOCAyMCAxMzAgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik02NiA3NCBMODAgNzAgTTc0IDg0IEw5MCA4MCBNODYgOTIgTDEwMCA4OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik02IDU4IEgyOCBNMiA4MCBIMTgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzlEQzNFQSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L2c+PC9zdmc+",
+"gum":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0id29iIiBmaWx0ZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9Ii0yMCIgeT0iLTIwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuMDIyIiBudW1PY3RhdmVzPSIyIiBzZWVkPSI0NCIgcmVzdWx0PSJuIi8+PGZlRGlzcGxhY2VtZW50TWFwIGluPSJTb3VyY2VHcmFwaGljIiBpbjI9Im4iIHNjYWxlPSI1IiB4Q2hhbm5lbFNlbGVjdG9yPSJSIiB5Q2hhbm5lbFNlbGVjdG9yPSJHIi8+PC9maWx0ZXI+PC9kZWZzPjxnIGZpbHRlcj0idXJsKCN3b2IpIj48cGF0aCBkPSJNMzYgNjIgSDEyNCBRMTMyIDYyIDEzMiA3MCBWMTE2IFExMzIgMTI0IDEyNCAxMjQgSDM2IFEyOCAxMjQgMjggMTE2IFY3MCBRMjggNjIgMzYgNjIgWiIgZmlsbD0iI0Q5RDlEOSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNiA2KSIvPjxwYXRoIGQ9Ik0zNiA2MiBIMTI0IFExMzIgNjIgMTMyIDcwIFYxMTYgUTEzMiAxMjQgMTI0IDEyNCBIMzYgUTI4IDEyNCAyOCAxMTYgVjcwIFEyOCA2MiAzNiA2MiBaIiBmaWxsPSIjQzlFQkNGIi8+PHBhdGggZD0iTTM2IDYyIEgxMjQgUTEzMiA2MiAxMzIgNzAgVjExNiBRMTMyIDEyNCAxMjQgMTI0IEgzNiBRMjggMTI0IDI4IDExNiBWNzAgUTI4IDYyIDM2IDYyIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNNTggMzAgSDEwMiBRMTA2IDMwIDEwNiAzNCBWNzAgUTEwNiA3NCAxMDIgNzQgSDU4IFE1NCA3NCA1NCA3MCBWMzQgUTU0IDMwIDU4IDMwIFoiIGZpbGw9IiNGRkZGRkYiLz48cGF0aCBkPSJNNTggMzAgSDEwMiBRMTA2IDMwIDEwNiAzNCBWNzAgUTEwNiA3NCAxMDIgNzQgSDU4IFE1NCA3NCA1NCA3MCBWMzQgUTU0IDMwIDU4IDMwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNNDQgODYgSDExNiBNNDQgMTA0IEgxMDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNFOEM0NiIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L2c+PC9zdmc+",
+"phone":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0id29iIiBmaWx0ZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9Ii0yMCIgeT0iLTIwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuMDIyIiBudW1PY3RhdmVzPSIyIiBzZWVkPSI0NSIgcmVzdWx0PSJuIi8+PGZlRGlzcGxhY2VtZW50TWFwIGluPSJTb3VyY2VHcmFwaGljIiBpbjI9Im4iIHNjYWxlPSI1IiB4Q2hhbm5lbFNlbGVjdG9yPSJSIiB5Q2hhbm5lbFNlbGVjdG9yPSJHIi8+PC9maWx0ZXI+PC9kZWZzPjxnIGZpbHRlcj0idXJsKCN3b2IpIj48cGF0aCBkPSJNNjIgMTggSDk4IFExMTAgMTggMTEwIDMwIFYxMzAgUTExMCAxNDIgOTggMTQyIEg2MiBRNTAgMTQyIDUwIDEzMCBWMzAgUTUwIDE4IDYyIDE4IFoiIGZpbGw9IiNEOUQ5RDkiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDYgNikiLz48cGF0aCBkPSJNNjIgMTggSDk4IFExMTAgMTggMTEwIDMwIFYxMzAgUTExMCAxNDIgOTggMTQyIEg2MiBRNTAgMTQyIDUwIDEzMCBWMzAgUTUwIDE4IDYyIDE4IFoiIGZpbGw9IiM3RkEzRDYiLz48cGF0aCBkPSJNNjIgMTggSDk4IFExMTAgMTggMTEwIDMwIFYxMzAgUTExMCAxNDIgOTggMTQyIEg2MiBRNTAgMTQyIDUwIDEzMCBWMzAgUTUwIDE4IDYyIDE4IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNNjIgMzIgSDk4IFExMDIgMzIgMTAyIDM2IFYxMTYgUTEwMiAxMjAgOTggMTIwIEg2MiBRNTggMTIwIDU4IDExNiBWMzYgUTU4IDMyIDYyIDMyIFoiIGZpbGw9IiNCRkRERjUiLz48cGF0aCBkPSJNNjIgMzIgSDk4IFExMDIgMzIgMTAyIDM2IFYxMTYgUTEwMiAxMjAgOTggMTIwIEg2MiBRNTggMTIwIDU4IDExNiBWMzYgUTU4IDMyIDYyIDMyIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48Y2lyY2xlIGN4PSI4MCIgY3k9IjEzMCIgcj0iNCIgZmlsbD0iIzNhM2EzYSIvPjxwYXRoIGQ9Ik0xMjIgNTIgUTEzMiA2MiAxMjIgNzIgTTEzNCA0MiBRMTUwIDYyIDEzNCA4MiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvZz48L3N2Zz4=",
+"jam":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0id29iIiBmaWx0ZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9Ii0yMCIgeT0iLTIwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuMDIyIiBudW1PY3RhdmVzPSIyIiBzZWVkPSI0NiIgcmVzdWx0PSJuIi8+PGZlRGlzcGxhY2VtZW50TWFwIGluPSJTb3VyY2VHcmFwaGljIiBpbjI9Im4iIHNjYWxlPSI1IiB4Q2hhbm5lbFNlbGVjdG9yPSJSIiB5Q2hhbm5lbFNlbGVjdG9yPSJHIi8+PC9maWx0ZXI+PC9kZWZzPjxnIGZpbHRlcj0idXJsKCN3b2IpIj48cGF0aCBkPSJNMTYgOTYgTDI2IDc2IFEyOCA3MCAzNCA3MCBMNjAgNzAgUTY2IDcwIDY5IDc2IEw3OCA5NiBMODIgOTggTDgyIDExNiBMMTIgMTE2IEwxMiA5OCBaIiBmaWxsPSIjRDlEOUQ5IiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg0IDQpIi8+PHBhdGggZD0iTTE2IDk2IEwyNiA3NiBRMjggNzAgMzQgNzAgTDYwIDcwIFE2NiA3MCA2OSA3NiBMNzggOTYgTDgyIDk4IEw4MiAxMTYgTDEyIDExNiBMMTIgOTggWiIgZmlsbD0iI0Y0OUFCMyIvPjxwYXRoIGQ9Ik0xNiA5NiBMMjYgNzYgUTI4IDcwIDM0IDcwIEw2MCA3MCBRNjYgNzAgNjkgNzYgTDc4IDk2IEw4MiA5OCBMODIgMTE2IEwxMiAxMTYgTDEyIDk4IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMzAgOTQgTDM2IDc4IEw1OCA3OCBMNjYgOTQgWiIgZmlsbD0iI0JGRERGNSIvPjxwYXRoIGQ9Ik0zMCA5NCBMMzYgNzggTDU4IDc4IEw2NiA5NCBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTIwIDExOCBhOCA4IDAgMSAwIDE2IDAgYTggOCAwIDEgMCAtMTYgMCBaIiBmaWxsPSIjRTRFNEU0Ii8+PHBhdGggZD0iTTIwIDExOCBhOCA4IDAgMSAwIDE2IDAgYTggOCAwIDEgMCAtMTYgMCBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNNTggMTE4IGE4IDggMCAxIDAgMTYgMCBhOCA4IDAgMSAwIC0xNiAwIFoiIGZpbGw9IiNFNEU0RTQiLz48cGF0aCBkPSJNNTggMTE4IGE4IDggMCAxIDAgMTYgMCBhOCA4IDAgMSAwIC0xNiAwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIzLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik05MiA5NiBMMTAyIDc2IFExMDQgNzAgMTEwIDcwIEwxMzYgNzAgUTE0MiA3MCAxNDUgNzYgTDE1NCA5NiBMMTU4IDk4IEwxNTggMTE2IEw4OCAxMTYgTDg4IDk4IFoiIGZpbGw9IiNEOUQ5RDkiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQgNCkiLz48cGF0aCBkPSJNOTIgOTYgTDEwMiA3NiBRMTA0IDcwIDExMCA3MCBMMTM2IDcwIFExNDIgNzAgMTQ1IDc2IEwxNTQgOTYgTDE1OCA5OCBMMTU4IDExNiBMODggMTE2IEw4OCA5OCBaIiBmaWxsPSIjRkZFMzhBIi8+PHBhdGggZD0iTTkyIDk2IEwxMDIgNzYgUTEwNCA3MCAxMTAgNzAgTDEzNiA3MCBRMTQyIDcwIDE0NSA3NiBMMTU0IDk2IEwxNTggOTggTDE1OCAxMTYgTDg4IDExNiBMODggOTggWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xMDYgOTQgTDExMiA3OCBMMTM0IDc4IEwxNDIgOTQgWiIgZmlsbD0iI0JGRERGNSIvPjxwYXRoIGQ9Ik0xMDYgOTQgTDExMiA3OCBMMTM0IDc4IEwxNDIgOTQgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik05NiAxMTggYTggOCAwIDEgMCAxNiAwIGE4IDggMCAxIDAgLTE2IDAgWiIgZmlsbD0iI0U0RTRFNCIvPjxwYXRoIGQ9Ik05NiAxMTggYTggOCAwIDEgMCAxNiAwIGE4IDggMCAxIDAgLTE2IDAgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjMuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTEzNCAxMTggYTggOCAwIDEgMCAxNiAwIGE4IDggMCAxIDAgLTE2IDAgWiIgZmlsbD0iI0U0RTRFNCIvPjxwYXRoIGQ9Ik0xMzQgMTE4IGE4IDggMCAxIDAgMTYgMCBhOCA4IDAgMSAwIC0xNiAwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIzLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjE0IiBjeT0iMTA0IiByPSI0LjUiIGZpbGw9IiNFODIyMkEiLz48Y2lyY2xlIGN4PSI5MCIgY3k9IjEwNCIgcj0iNC41IiBmaWxsPSIjRTgyMjJBIi8+PHBhdGggZD0iTTQgMTQwIEgxNTYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L2c+PC9zdmc+",
+"mug":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0id29iIiBmaWx0ZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9Ii0yMCIgeT0iLTIwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuMDIyIiBudW1PY3RhdmVzPSIyIiBzZWVkPSI0NyIgcmVzdWx0PSJuIi8+PGZlRGlzcGxhY2VtZW50TWFwIGluPSJTb3VyY2VHcmFwaGljIiBpbjI9Im4iIHNjYWxlPSI1IiB4Q2hhbm5lbFNlbGVjdG9yPSJSIiB5Q2hhbm5lbFNlbGVjdG9yPSJHIi8+PC9maWx0ZXI+PC9kZWZzPjxnIGZpbHRlcj0idXJsKCN3b2IpIj48cGF0aCBkPSJNMzQgNjIgTDExMiA2MiBMMTA2IDEzMiBRMTA0IDE0MCA5NiAxNDAgTDUwIDE0MCBRNDIgMTQwIDQwIDEzMiBaIiBmaWxsPSIjRDlEOUQ5IiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2IDYpIi8+PHBhdGggZD0iTTM0IDYyIEwxMTIgNjIgTDEwNiAxMzIgUTEwNCAxNDAgOTYgMTQwIEw1MCAxNDAgUTQyIDE0MCA0MCAxMzIgWiIgZmlsbD0iI0Y0OUFCMyIvPjxwYXRoIGQ9Ik0zNCA2MiBMMTEyIDYyIEwxMDYgMTMyIFExMDQgMTQwIDk2IDE0MCBMNTAgMTQwIFE0MiAxNDAgNDAgMTMyIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMTEyIDc4IFExMzggODAgMTM0IDEwNCBRMTMwIDEyMCAxMDggMTE4IiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTU4IDQ4IFE1MCAzNiA1OCAyNCBNODAgNDggUTcyIDM0IDgwIDIwIE0xMDIgNDggUTk2IDM4IDEwMiAyOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvZz48L3N2Zz4=",
+"card":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0id29iIiBmaWx0ZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9Ii0yMCIgeT0iLTIwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuMDIyIiBudW1PY3RhdmVzPSIyIiBzZWVkPSI0OCIgcmVzdWx0PSJuIi8+PGZlRGlzcGxhY2VtZW50TWFwIGluPSJTb3VyY2VHcmFwaGljIiBpbjI9Im4iIHNjYWxlPSI1IiB4Q2hhbm5lbFNlbGVjdG9yPSJSIiB5Q2hhbm5lbFNlbGVjdG9yPSJHIi8+PC9maWx0ZXI+PC9kZWZzPjxnIGZpbHRlcj0idXJsKCN3b2IpIj48cGF0aCBkPSJNMzIgMzQgSDEyOCBRMTM4IDM0IDEzOCA0NCBWMTE4IFExMzggMTI4IDEyOCAxMjggSDMyIFEyMiAxMjggMjIgMTE4IFY0NCBRMjIgMzQgMzIgMzQgWiIgZmlsbD0iI0Q5RDlEOSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNiA2KSIvPjxwYXRoIGQ9Ik0zMiAzNCBIMTI4IFExMzggMzQgMTM4IDQ0IFYxMTggUTEzOCAxMjggMTI4IDEyOCBIMzIgUTIyIDEyOCAyMiAxMTggVjQ0IFEyMiAzNCAzMiAzNCBaIiBmaWxsPSIjRkZFMzhBIi8+PHBhdGggZD0iTTMyIDM0IEgxMjggUTEzOCAzNCAxMzggNDQgVjExOCBRMTM4IDEyOCAxMjggMTI4IEgzMiBRMjIgMTI4IDIyIDExOCBWNDQgUTIyIDM0IDMyIDM0IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMzIgMzQgSDEyOCBRMTM4IDM0IDEzOCA0NCBWNDggUTEzOCA1OCAxMjggNTggSDMyIFEyMiA1OCAyMiA0OCBWNDQgUTIyIDM0IDMyIDM0IFoiIGZpbGw9IiNGRkMyN0EiLz48cGF0aCBkPSJNMzIgMzQgSDEyOCBRMTM4IDM0IDEzOCA0NCBWNDggUTEzOCA1OCAxMjggNTggSDMyIFEyMiA1OCAyMiA0OCBWNDQgUTIyIDM0IDMyIDM0IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNNDIgNzggSDExOCBNNDIgOTYgSDExOCBNNDIgMTE0IEg5MiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvZz48L3N2Zz4=",
+"house":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0id29iIiBmaWx0ZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9Ii0yMCIgeT0iLTIwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuMDIyIiBudW1PY3RhdmVzPSIyIiBzZWVkPSI0OSIgcmVzdWx0PSJuIi8+PGZlRGlzcGxhY2VtZW50TWFwIGluPSJTb3VyY2VHcmFwaGljIiBpbjI9Im4iIHNjYWxlPSI1IiB4Q2hhbm5lbFNlbGVjdG9yPSJSIiB5Q2hhbm5lbFNlbGVjdG9yPSJHIi8+PC9maWx0ZXI+PC9kZWZzPjxnIGZpbHRlcj0idXJsKCN3b2IpIj48cGF0aCBkPSJNMzAgNzggTDgwIDM0IEwxMzAgNzggTDEzMCAxNDAgTDMwIDE0MCBaIiBmaWxsPSIjRDlEOUQ5IiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2IDYpIi8+PHBhdGggZD0iTTMwIDc4IEw4MCAzNCBMMTMwIDc4IEwxMzAgMTQwIEwzMCAxNDAgWiIgZmlsbD0iI0ZGRDlDMiIvPjxwYXRoIGQ9Ik0zMCA3OCBMODAgMzQgTDEzMCA3OCBMMTMwIDE0MCBMMzAgMTQwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNNjYgMTQwIEw2NiAxMDIgTDk0IDEwMiBMOTQgMTQwIFoiIGZpbGw9IiNCMDdBNEYiLz48cGF0aCBkPSJNNjYgMTQwIEw2NiAxMDIgTDk0IDEwMiBMOTQgMTQwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMTA0IDkwIEgxMTggUTEyMCA5MCAxMjAgOTIgVjEwNiBRMTIwIDEwOCAxMTggMTA4IEgxMDQgUTEwMiAxMDggMTAyIDEwNiBWOTIgUTEwMiA5MCAxMDQgOTAgWiIgZmlsbD0iI0ZGRTM4QSIvPjxwYXRoIGQ9Ik0xMDQgOTAgSDExOCBRMTIwIDkwIDEyMCA5MiBWMTA2IFExMjAgMTA4IDExOCAxMDggSDEwNCBRMTAyIDEwOCAxMDIgMTA2IFY5MiBRMTAyIDkwIDEwNCA5MCBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTQyIDkwIEg1NiBRNTggOTAgNTggOTIgVjEwNiBRNTggMTA4IDU2IDEwOCBINDIgUTQwIDEwOCA0MCAxMDYgVjkyIFE0MCA5MCA0MiA5MCBaIiBmaWxsPSIjRkZFMzhBIi8+PHBhdGggZD0iTTQyIDkwIEg1NiBRNTggOTAgNTggOTIgVjEwNiBRNTggMTA4IDU2IDEwOCBINDIgUTQwIDEwOCA0MCAxMDYgVjkyIFE0MCA5MCA0MiA5MCBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTE4IDg2IEw4MCAyOCBMMTQyIDg2IiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iNyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9nPjwvc3ZnPg==",
+"nobetel":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0id29iIiBmaWx0ZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9Ii0yMCIgeT0iLTIwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuMDIyIiBudW1PY3RhdmVzPSIyIiBzZWVkPSI1MCIgcmVzdWx0PSJuIi8+PGZlRGlzcGxhY2VtZW50TWFwIGluPSJTb3VyY2VHcmFwaGljIiBpbjI9Im4iIHNjYWxlPSI1IiB4Q2hhbm5lbFNlbGVjdG9yPSJSIiB5Q2hhbm5lbFNlbGVjdG9yPSJHIi8+PC9maWx0ZXI+PC9kZWZzPjxnIGZpbHRlcj0idXJsKCN3b2IpIj48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxNiAxNCkgc2NhbGUoMC44KSI+PHBhdGggZD0iTTMwIDkyIFEzNiA1MCA4MCA0NiBRMTI2IDUwIDEzMiA5MiBRMTE4IDEyMiA4MCAxMjQgUTQyIDEyMiAzMCA5MiBaIiBmaWxsPSIjRDlEOUQ5IiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2IDYpIi8+PHBhdGggZD0iTTMwIDkyIFEzNiA1MCA4MCA0NiBRMTI2IDUwIDEzMiA5MiBRMTE4IDEyMiA4MCAxMjQgUTQyIDEyMiAzMCA5MiBaIiBmaWxsPSIjOUNEM0EyIi8+PHBhdGggZD0iTTMwIDkyIFEzNiA1MCA4MCA0NiBRMTI2IDUwIDEzMiA5MiBRMTE4IDEyMiA4MCAxMjQgUTQyIDEyMiAzMCA5MiBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTQ4IDg4IFE4MCA1OCAxMTQgODgiIGZpbGw9IiNCRkUzQjQiLz48cGF0aCBkPSJNNDggODggUTgwIDU4IDExNCA4OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik02NCA4NCBhMTggMTMgMCAxIDAgMzYgMCBhMTggMTMgMCAxIDAgLTM2IDAgWiIgZmlsbD0iI0U5RTJBNiIvPjxwYXRoIGQ9Ik02NCA4NCBhMTggMTMgMCAxIDAgMzYgMCBhMTggMTMgMCAxIDAgLTM2IDAgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjMuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTUwIDEwOCBRODAgOTYgMTEyIDEwOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvZz48cGF0aCBkPSJNMjAgODAgYTYwIDYwIDAgMSAwIDEyMCAwIGE2MCA2MCAwIDEgMCAtMTIwIDAgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRTgyMjJBIiBzdHJva2Utd2lkdGg9IjEwIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMzggMTIyIEwxMjIgMzgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0U4MjIyQSIgc3Ryb2tlLXdpZHRoPSIxMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9nPjwvc3ZnPg==",
+"drop":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0id29iIiBmaWx0ZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9Ii0yMCIgeT0iLTIwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuMDIyIiBudW1PY3RhdmVzPSIyIiBzZWVkPSI1MSIgcmVzdWx0PSJuIi8+PGZlRGlzcGxhY2VtZW50TWFwIGluPSJTb3VyY2VHcmFwaGljIiBpbjI9Im4iIHNjYWxlPSI1IiB4Q2hhbm5lbFNlbGVjdG9yPSJSIiB5Q2hhbm5lbFNlbGVjdG9yPSJHIi8+PC9maWx0ZXI+PC9kZWZzPjxnIGZpbHRlcj0idXJsKCN3b2IpIj48cGF0aCBkPSJNODAgMTggUTEyMCA3MCAxMjAgMTAwIFExMjAgMTQwIDgwIDE0MCBRNDAgMTQwIDQwIDEwMCBRNDAgNzAgODAgMTggWiIgZmlsbD0iI0Q5RDlEOSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNiA2KSIvPjxwYXRoIGQ9Ik04MCAxOCBRMTIwIDcwIDEyMCAxMDAgUTEyMCAxNDAgODAgMTQwIFE0MCAxNDAgNDAgMTAwIFE0MCA3MCA4MCAxOCBaIiBmaWxsPSIjQkZEREY1Ii8+PHBhdGggZD0iTTgwIDE4IFExMjAgNzAgMTIwIDEwMCBRMTIwIDE0MCA4MCAxNDAgUTQwIDE0MCA0MCAxMDAgUTQwIDcwIDgwIDE4IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNNjAgMTAwIFE2MCAxMjAgNzggMTI0IiBmaWxsPSJub25lIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9nPjwvc3ZnPg==",
+"speed":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0id29iIiBmaWx0ZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9Ii0yMCIgeT0iLTIwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuMDIyIiBudW1PY3RhdmVzPSIyIiBzZWVkPSI1MiIgcmVzdWx0PSJuIi8+PGZlRGlzcGxhY2VtZW50TWFwIGluPSJTb3VyY2VHcmFwaGljIiBpbjI9Im4iIHNjYWxlPSI1IiB4Q2hhbm5lbFNlbGVjdG9yPSJSIiB5Q2hhbm5lbFNlbGVjdG9yPSJHIi8+PC9maWx0ZXI+PC9kZWZzPjxnIGZpbHRlcj0idXJsKCN3b2IpIj48cGF0aCBkPSJNMTggMTE2IEE2MiA2MiAwIDAgMSAxNDIgMTE2IFoiIGZpbGw9IiNEOUQ5RDkiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDYgNikiLz48cGF0aCBkPSJNMTggMTE2IEE2MiA2MiAwIDAgMSAxNDIgMTE2IFoiIGZpbGw9IiNGRkZGRkYiLz48cGF0aCBkPSJNMTggMTE2IEE2MiA2MiAwIDAgMSAxNDIgMTE2IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMzAgMTEyIEE1MCA1MCAwIDAgMSA4MCA2NiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNWFhODZhIiBzdHJva2Utd2lkdGg9IjkiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik04MCA2NiBBNTAgNTAgMCAwIDEgMTE2IDgwIiBmaWxsPSJub25lIiBzdHJva2U9IiNmMGE0M2EiIHN0cm9rZS13aWR0aD0iOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTExNiA4MCBBNTAgNTAgMCAwIDEgMTMwIDExMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRTgyMjJBIiBzdHJva2Utd2lkdGg9IjkiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik04MCAxMTIgTDEyMiA4NCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjciIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjgwIiBjeT0iMTEyIiByPSI4IiBmaWxsPSIjM2EzYTNhIi8+PHBhdGggZD0iTTEwIDEzMiBIMTUwIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9nPjwvc3ZnPg==",
+"ticket":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0id29iIiBmaWx0ZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9Ii0yMCIgeT0iLTIwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuMDIyIiBudW1PY3RhdmVzPSIyIiBzZWVkPSI1MyIgcmVzdWx0PSJuIi8+PGZlRGlzcGxhY2VtZW50TWFwIGluPSJTb3VyY2VHcmFwaGljIiBpbjI9Im4iIHNjYWxlPSI1IiB4Q2hhbm5lbFNlbGVjdG9yPSJSIiB5Q2hhbm5lbFNlbGVjdG9yPSJHIi8+PC9maWx0ZXI+PC9kZWZzPjxnIGZpbHRlcj0idXJsKCN3b2IpIj48cGF0aCBkPSJNNDIgMTggSDExOCBRMTI2IDE4IDEyNiAyNiBWMTM0IFExMjYgMTQyIDExOCAxNDIgSDQyIFEzNCAxNDIgMzQgMTM0IFYyNiBRMzQgMTggNDIgMTggWiIgZmlsbD0iI0Q5RDlEOSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNiA2KSIvPjxwYXRoIGQ9Ik00MiAxOCBIMTE4IFExMjYgMTggMTI2IDI2IFYxMzQgUTEyNiAxNDIgMTE4IDE0MiBINDIgUTM0IDE0MiAzNCAxMzQgVjI2IFEzNCAxOCA0MiAxOCBaIiBmaWxsPSIjRkZGRkZGIi8+PHBhdGggZD0iTTQyIDE4IEgxMTggUTEyNiAxOCAxMjYgMjYgVjEzNCBRMTI2IDE0MiAxMTggMTQyIEg0MiBRMzQgMTQyIDM0IDEzNCBWMjYgUTM0IDE4IDQyIDE4IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNNDIgMTggSDExOCBRMTI2IDE4IDEyNiAyNiBWMzYgUTEyNiA0NCAxMTggNDQgSDQyIFEzNCA0NCAzNCAzNiBWMjYgUTM0IDE4IDQyIDE4IFoiIGZpbGw9IiNFODIyMkEiLz48cGF0aCBkPSJNNDIgMTggSDExOCBRMTI2IDE4IDEyNiAyNiBWMzYgUTEyNiA0NCAxMTggNDQgSDQyIFEzNCA0NCAzNCAzNiBWMjYgUTM0IDE4IDQyIDE4IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNNTAgNjIgSDExMCBNNTAgODAgSDExMCBNNTAgOTggSDkyIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTg4IDEwOCBIMTEwIFExMTQgMTA4IDExNCAxMTIgVjEyNiBRMTE0IDEzMCAxMTAgMTMwIEg4OCBRODQgMTMwIDg0IDEyNiBWMTEyIFE4NCAxMDggODggMTA4IFoiIGZpbGw9IiNGRkUzOEEiLz48cGF0aCBkPSJNODggMTA4IEgxMTAgUTExNCAxMDggMTE0IDExMiBWMTI2IFExMTQgMTMwIDExMCAxMzAgSDg4IFE4NCAxMzAgODQgMTI2IFYxMTIgUTg0IDEwOCA4OCAxMDggWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvZz48L3N2Zz4=",
+"money":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PGZpbHRlciBpZD0id29iIiBmaWx0ZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9Ii0yMCIgeT0iLTIwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuMDIyIiBudW1PY3RhdmVzPSIyIiBzZWVkPSI1NCIgcmVzdWx0PSJuIi8+PGZlRGlzcGxhY2VtZW50TWFwIGluPSJTb3VyY2VHcmFwaGljIiBpbjI9Im4iIHNjYWxlPSI1IiB4Q2hhbm5lbFNlbGVjdG9yPSJSIiB5Q2hhbm5lbFNlbGVjdG9yPSJHIi8+PC9maWx0ZXI+PC9kZWZzPjxnIGZpbHRlcj0idXJsKCN3b2IpIj48cGF0aCBkPSJNMjIgNDQgSDEzOCBRMTQ2IDQ0IDE0NiA1MiBWMTEwIFExNDYgMTE4IDEzOCAxMTggSDIyIFExNCAxMTggMTQgMTEwIFY1MiBRMTQgNDQgMjIgNDQgWiIgZmlsbD0iI0Q5RDlEOSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNiA2KSIvPjxwYXRoIGQ9Ik0yMiA0NCBIMTM4IFExNDYgNDQgMTQ2IDUyIFYxMTAgUTE0NiAxMTggMTM4IDExOCBIMjIgUTE0IDExOCAxNCAxMTAgVjUyIFExNCA0NCAyMiA0NCBaIiBmaWxsPSIjQzlFQkNGIi8+PHBhdGggZD0iTTIyIDQ0IEgxMzggUTE0NiA0NCAxNDYgNTIgVjExMCBRMTQ2IDExOCAxMzggMTE4IEgyMiBRMTQgMTE4IDE0IDExMCBWNTIgUTE0IDQ0IDIyIDQ0IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNNjAgODEgYTIwIDIwIDAgMSAwIDQwIDAgYTIwIDIwIDAgMSAwIC00MCAwIFoiIGZpbGw9IiNGRkZGRkYiLz48cGF0aCBkPSJNNjAgODEgYTIwIDIwIDAgMSAwIDQwIDAgYTIwIDIwIDAgMSAwIC00MCAwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNODAgNzAgVjkyIE03MiA3NiBRODAgNzAgODggNzYgUTcyIDg0IDg4IDg4IFE4MCA5NCA3MiA4OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0zMCA2MCBINDggTTExMiAxMDIgSDEzMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM0U4QzQ2IiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvZz48L3N2Zz4=",
+"oral_ok":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMDAiIGhlaWdodD0iMTUwIiB2aWV3Qm94PSIwIDAgMjAwIDE1MCI+PGRlZnM+PGZpbHRlciBpZD0id29iIiBmaWx0ZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9Ii0yMCIgeT0iLTIwIiB3aWR0aD0iMjQwIiBoZWlnaHQ9IjE5MCI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuMDMiIG51bU9jdGF2ZXM9IjIiIHNlZWQ9IjU1IiByZXN1bHQ9Im4iLz48ZmVEaXNwbGFjZW1lbnRNYXAgaW49IlNvdXJjZUdyYXBoaWMiIGluMj0ibiIgc2NhbGU9IjMiIHhDaGFubmVsU2VsZWN0b3I9IlIiIHlDaGFubmVsU2VsZWN0b3I9IkciLz48L2ZpbHRlcj48L2RlZnM+PGcgZmlsdGVyPSJ1cmwoI3dvYikiPjxwYXRoIGQ9Ik0xMiA3NSBhODggNjIgMCAxIDAgMTc2IDAgYTg4IDYyIDAgMSAwIC0xNzYgMCBaIiBmaWxsPSIjRTk5MTlGIi8+PHBhdGggZD0iTTEyIDc1IGE4OCA2MiAwIDEgMCAxNzYgMCBhODggNjIgMCAxIDAgLTE3NiAwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMjggNzUgYTcyIDQ4IDAgMSAwIDE0NCAwIGE3MiA0OCAwIDEgMCAtMTQ0IDAgWiIgZmlsbD0iI0I4NDQ1OCIvPjxwYXRoIGQ9Ik0yOCA3NSBhNzIgNDggMCAxIDAgMTQ0IDAgYTcyIDQ4IDAgMSAwIC0xNDQgMCBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTI0IDc2IGEyMCAzMiAwIDEgMCA0MCAwIGEyMCAzMiAwIDEgMCAtNDAgMCBaIiBmaWxsPSIjRjJBN0I0Ii8+PHBhdGggZD0iTTEzNiA3NiBhMjAgMzIgMCAxIDAgNDAgMCBhMjAgMzIgMCAxIDAgLTQwIDAgWiIgZmlsbD0iI0YyQTdCNCIvPjxwYXRoIGQ9Ik02NCAzMiBINzEgUTc1IDMyIDc1IDM2IFY0MyBRNzUgNDcgNzEgNDcgSDY0IFE2MCA0NyA2MCA0MyBWMzYgUTYwIDMyIDY0IDMyIFoiIGZpbGw9IiNGRkZGRkYiLz48cGF0aCBkPSJNNjQgMzIgSDcxIFE3NSAzMiA3NSAzNiBWNDMgUTc1IDQ3IDcxIDQ3IEg2NCBRNjAgNDcgNjAgNDMgVjM2IFE2MCAzMiA2NCAzMiBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNODAgMjggSDg3IFE5MSAyOCA5MSAzMiBWMzkgUTkxIDQzIDg3IDQzIEg4MCBRNzYgNDMgNzYgMzkgVjMyIFE3NiAyOCA4MCAyOCBaIiBmaWxsPSIjRkZGRkZGIi8+PHBhdGggZD0iTTgwIDI4IEg4NyBROTEgMjggOTEgMzIgVjM5IFE5MSA0MyA4NyA0MyBIODAgUTc2IDQzIDc2IDM5IFYzMiBRNzYgMjggODAgMjggWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjIuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTk2IDI4IEgxMDMgUTEwNyAyOCAxMDcgMzIgVjM5IFExMDcgNDMgMTAzIDQzIEg5NiBROTIgNDMgOTIgMzkgVjMyIFE5MiAyOCA5NiAyOCBaIiBmaWxsPSIjRkZGRkZGIi8+PHBhdGggZD0iTTk2IDI4IEgxMDMgUTEwNyAyOCAxMDcgMzIgVjM5IFExMDcgNDMgMTAzIDQzIEg5NiBROTIgNDMgOTIgMzkgVjMyIFE5MiAyOCA5NiAyOCBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMTEyIDI4IEgxMTkgUTEyMyAyOCAxMjMgMzIgVjM5IFExMjMgNDMgMTE5IDQzIEgxMTIgUTEwOCA0MyAxMDggMzkgVjMyIFExMDggMjggMTEyIDI4IFoiIGZpbGw9IiNGRkZGRkYiLz48cGF0aCBkPSJNMTEyIDI4IEgxMTkgUTEyMyAyOCAxMjMgMzIgVjM5IFExMjMgNDMgMTE5IDQzIEgxMTIgUTEwOCA0MyAxMDggMzkgVjMyIFExMDggMjggMTEyIDI4IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xMjggMzIgSDEzNSBRMTM5IDMyIDEzOSAzNiBWNDMgUTEzOSA0NyAxMzUgNDcgSDEyOCBRMTI0IDQ3IDEyNCA0MyBWMzYgUTEyNCAzMiAxMjggMzIgWiIgZmlsbD0iI0ZGRkZGRiIvPjxwYXRoIGQ9Ik0xMjggMzIgSDEzNSBRMTM5IDMyIDEzOSAzNiBWNDMgUTEzOSA0NyAxMzUgNDcgSDEyOCBRMTI0IDQ3IDEyNCA0MyBWMzYgUTEyNCAzMiAxMjggMzIgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjIuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTcwIDEwNiBINzYgUTgwIDEwNiA4MCAxMTAgVjExNSBRODAgMTE5IDc2IDExOSBINzAgUTY2IDExOSA2NiAxMTUgVjExMCBRNjYgMTA2IDcwIDEwNiBaIiBmaWxsPSIjRkZGRkZGIi8+PHBhdGggZD0iTTcwIDEwNiBINzYgUTgwIDEwNiA4MCAxMTAgVjExNSBRODAgMTE5IDc2IDExOSBINzAgUTY2IDExOSA2NiAxMTUgVjExMCBRNjYgMTA2IDcwIDEwNiBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNODYgMTA2IEg5MiBROTYgMTA2IDk2IDExMCBWMTE1IFE5NiAxMTkgOTIgMTE5IEg4NiBRODIgMTE5IDgyIDExNSBWMTEwIFE4MiAxMDYgODYgMTA2IFoiIGZpbGw9IiNGRkZGRkYiLz48cGF0aCBkPSJNODYgMTA2IEg5MiBROTYgMTA2IDk2IDExMCBWMTE1IFE5NiAxMTkgOTIgMTE5IEg4NiBRODIgMTE5IDgyIDExNSBWMTEwIFE4MiAxMDYgODYgMTA2IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xMDIgMTA2IEgxMDggUTExMiAxMDYgMTEyIDExMCBWMTE1IFExMTIgMTE5IDEwOCAxMTkgSDEwMiBROTggMTE5IDk4IDExNSBWMTEwIFE5OCAxMDYgMTAyIDEwNiBaIiBmaWxsPSIjRkZGRkZGIi8+PHBhdGggZD0iTTEwMiAxMDYgSDEwOCBRMTEyIDEwNiAxMTIgMTEwIFYxMTUgUTExMiAxMTkgMTA4IDExOSBIMTAyIFE5OCAxMTkgOTggMTE1IFYxMTAgUTk4IDEwNiAxMDIgMTA2IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xMTggMTA2IEgxMjQgUTEyOCAxMDYgMTI4IDExMCBWMTE1IFExMjggMTE5IDEyNCAxMTkgSDExOCBRMTE0IDExOSAxMTQgMTE1IFYxMTAgUTExNCAxMDYgMTE4IDEwNiBaIiBmaWxsPSIjRkZGRkZGIi8+PHBhdGggZD0iTTExOCAxMDYgSDEyNCBRMTI4IDEwNiAxMjggMTEwIFYxMTUgUTEyOCAxMTkgMTI0IDExOSBIMTE4IFExMTQgMTE5IDExNCAxMTUgVjExMCBRMTE0IDEwNiAxMTggMTA2IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik02MiA5MiBhMzggMTkgMCAxIDAgNzYgMCBhMzggMTkgMCAxIDAgLTc2IDAgWiIgZmlsbD0iI0Y0OUFCMyIvPjxwYXRoIGQ9Ik02MiA5MiBhMzggMTkgMCAxIDAgNzYgMCBhMzggMTkgMCAxIDAgLTc2IDAgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xMDAgODAgUTEwMSA5MiAxMDAgMTA0IiBmaWxsPSJub25lIiBzdHJva2U9IiNEOTc2OEYiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L2c+PC9zdmc+",
+"oral_po":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMDAiIGhlaWdodD0iMTUwIiB2aWV3Qm94PSIwIDAgMjAwIDE1MCI+PGRlZnM+PGZpbHRlciBpZD0id29iIiBmaWx0ZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9Ii0yMCIgeT0iLTIwIiB3aWR0aD0iMjQwIiBoZWlnaHQ9IjE5MCI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuMDMiIG51bU9jdGF2ZXM9IjIiIHNlZWQ9IjU2IiByZXN1bHQ9Im4iLz48ZmVEaXNwbGFjZW1lbnRNYXAgaW49IlNvdXJjZUdyYXBoaWMiIGluMj0ibiIgc2NhbGU9IjMiIHhDaGFubmVsU2VsZWN0b3I9IlIiIHlDaGFubmVsU2VsZWN0b3I9IkciLz48L2ZpbHRlcj48L2RlZnM+PGcgZmlsdGVyPSJ1cmwoI3dvYikiPjxwYXRoIGQ9Ik0xMiA3NSBhODggNjIgMCAxIDAgMTc2IDAgYTg4IDYyIDAgMSAwIC0xNzYgMCBaIiBmaWxsPSIjRTk5MTlGIi8+PHBhdGggZD0iTTEyIDc1IGE4OCA2MiAwIDEgMCAxNzYgMCBhODggNjIgMCAxIDAgLTE3NiAwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMjggNzUgYTcyIDQ4IDAgMSAwIDE0NCAwIGE3MiA0OCAwIDEgMCAtMTQ0IDAgWiIgZmlsbD0iI0I4NDQ1OCIvPjxwYXRoIGQ9Ik0yOCA3NSBhNzIgNDggMCAxIDAgMTQ0IDAgYTcyIDQ4IDAgMSAwIC0xNDQgMCBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTI0IDc2IGEyMCAzMiAwIDEgMCA0MCAwIGEyMCAzMiAwIDEgMCAtNDAgMCBaIiBmaWxsPSIjRjJBN0I0Ii8+PHBhdGggZD0iTTEzNiA3NiBhMjAgMzIgMCAxIDAgNDAgMCBhMjAgMzIgMCAxIDAgLTQwIDAgWiIgZmlsbD0iI0YyQTdCNCIvPjxwYXRoIGQ9Ik02NCAzMiBINzEgUTc1IDMyIDc1IDM2IFY0MyBRNzUgNDcgNzEgNDcgSDY0IFE2MCA0NyA2MCA0MyBWMzYgUTYwIDMyIDY0IDMyIFoiIGZpbGw9IiNGRkZGRkYiLz48cGF0aCBkPSJNNjQgMzIgSDcxIFE3NSAzMiA3NSAzNiBWNDMgUTc1IDQ3IDcxIDQ3IEg2NCBRNjAgNDcgNjAgNDMgVjM2IFE2MCAzMiA2NCAzMiBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNODAgMjggSDg3IFE5MSAyOCA5MSAzMiBWMzkgUTkxIDQzIDg3IDQzIEg4MCBRNzYgNDMgNzYgMzkgVjMyIFE3NiAyOCA4MCAyOCBaIiBmaWxsPSIjRkZGRkZGIi8+PHBhdGggZD0iTTgwIDI4IEg4NyBROTEgMjggOTEgMzIgVjM5IFE5MSA0MyA4NyA0MyBIODAgUTc2IDQzIDc2IDM5IFYzMiBRNzYgMjggODAgMjggWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjIuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTk2IDI4IEgxMDMgUTEwNyAyOCAxMDcgMzIgVjM5IFExMDcgNDMgMTAzIDQzIEg5NiBROTIgNDMgOTIgMzkgVjMyIFE5MiAyOCA5NiAyOCBaIiBmaWxsPSIjRkZGRkZGIi8+PHBhdGggZD0iTTk2IDI4IEgxMDMgUTEwNyAyOCAxMDcgMzIgVjM5IFExMDcgNDMgMTAzIDQzIEg5NiBROTIgNDMgOTIgMzkgVjMyIFE5MiAyOCA5NiAyOCBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMTEyIDI4IEgxMTkgUTEyMyAyOCAxMjMgMzIgVjM5IFExMjMgNDMgMTE5IDQzIEgxMTIgUTEwOCA0MyAxMDggMzkgVjMyIFExMDggMjggMTEyIDI4IFoiIGZpbGw9IiNGRkZGRkYiLz48cGF0aCBkPSJNMTEyIDI4IEgxMTkgUTEyMyAyOCAxMjMgMzIgVjM5IFExMjMgNDMgMTE5IDQzIEgxMTIgUTEwOCA0MyAxMDggMzkgVjMyIFExMDggMjggMTEyIDI4IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xMjggMzIgSDEzNSBRMTM5IDMyIDEzOSAzNiBWNDMgUTEzOSA0NyAxMzUgNDcgSDEyOCBRMTI0IDQ3IDEyNCA0MyBWMzYgUTEyNCAzMiAxMjggMzIgWiIgZmlsbD0iI0ZGRkZGRiIvPjxwYXRoIGQ9Ik0xMjggMzIgSDEzNSBRMTM5IDMyIDEzOSAzNiBWNDMgUTEzOSA0NyAxMzUgNDcgSDEyOCBRMTI0IDQ3IDEyNCA0MyBWMzYgUTEyNCAzMiAxMjggMzIgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjIuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTcwIDEwNiBINzYgUTgwIDEwNiA4MCAxMTAgVjExNSBRODAgMTE5IDc2IDExOSBINzAgUTY2IDExOSA2NiAxMTUgVjExMCBRNjYgMTA2IDcwIDEwNiBaIiBmaWxsPSIjRkZGRkZGIi8+PHBhdGggZD0iTTcwIDEwNiBINzYgUTgwIDEwNiA4MCAxMTAgVjExNSBRODAgMTE5IDc2IDExOSBINzAgUTY2IDExOSA2NiAxMTUgVjExMCBRNjYgMTA2IDcwIDEwNiBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNODYgMTA2IEg5MiBROTYgMTA2IDk2IDExMCBWMTE1IFE5NiAxMTkgOTIgMTE5IEg4NiBRODIgMTE5IDgyIDExNSBWMTEwIFE4MiAxMDYgODYgMTA2IFoiIGZpbGw9IiNGRkZGRkYiLz48cGF0aCBkPSJNODYgMTA2IEg5MiBROTYgMTA2IDk2IDExMCBWMTE1IFE5NiAxMTkgOTIgMTE5IEg4NiBRODIgMTE5IDgyIDExNSBWMTEwIFE4MiAxMDYgODYgMTA2IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xMDIgMTA2IEgxMDggUTExMiAxMDYgMTEyIDExMCBWMTE1IFExMTIgMTE5IDEwOCAxMTkgSDEwMiBROTggMTE5IDk4IDExNSBWMTEwIFE5OCAxMDYgMTAyIDEwNiBaIiBmaWxsPSIjRkZGRkZGIi8+PHBhdGggZD0iTTEwMiAxMDYgSDEwOCBRMTEyIDEwNiAxMTIgMTEwIFYxMTUgUTExMiAxMTkgMTA4IDExOSBIMTAyIFE5OCAxMTkgOTggMTE1IFYxMTAgUTk4IDEwNiAxMDIgMTA2IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xMTggMTA2IEgxMjQgUTEyOCAxMDYgMTI4IDExMCBWMTE1IFExMjggMTE5IDEyNCAxMTkgSDExOCBRMTE0IDExOSAxMTQgMTE1IFYxMTAgUTExNCAxMDYgMTE4IDEwNiBaIiBmaWxsPSIjRkZGRkZGIi8+PHBhdGggZD0iTTExOCAxMDYgSDEyNCBRMTI4IDEwNiAxMjggMTEwIFYxMTUgUTEyOCAxMTkgMTI0IDExOSBIMTE4IFExMTQgMTE5IDExNCAxMTUgVjExMCBRMTE0IDEwNiAxMTggMTA2IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik02MiA5MiBhMzggMTkgMCAxIDAgNzYgMCBhMzggMTkgMCAxIDAgLTc2IDAgWiIgZmlsbD0iI0Y0OUFCMyIvPjxwYXRoIGQ9Ik02MiA5MiBhMzggMTkgMCAxIDAgNzYgMCBhMzggMTkgMCAxIDAgLTc2IDAgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xMDAgODAgUTEwMSA5MiAxMDAgMTA0IiBmaWxsPSJub25lIiBzdHJva2U9IiNEOTc2OEYiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMzMgNzQgYTExIDkgMCAxIDAgMjIgMCBhMTEgOSAwIDEgMCAtMjIgMCBaIiBmaWxsPSIjRjNFM0E4Ii8+PHBhdGggZD0iTTMzIDc0IGExMSA5IDAgMSAwIDIyIDAgYTExIDkgMCAxIDAgLTIyIDAgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjQzgzNDRDIiBzdHJva2Utd2lkdGg9IjQuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTIyIDc0IGEyMiAyMiAwIDEgMCA0NCAwIGEyMiAyMiAwIDEgMCAtNDQgMCBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtZGFzaGFycmF5PSI2IDUiLz48L2c+PC9zdmc+",
+"oral_ban":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMDAiIGhlaWdodD0iMTUwIiB2aWV3Qm94PSIwIDAgMjAwIDE1MCI+PGRlZnM+PGZpbHRlciBpZD0id29iIiBmaWx0ZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9Ii0yMCIgeT0iLTIwIiB3aWR0aD0iMjQwIiBoZWlnaHQ9IjE5MCI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuMDMiIG51bU9jdGF2ZXM9IjIiIHNlZWQ9IjU3IiByZXN1bHQ9Im4iLz48ZmVEaXNwbGFjZW1lbnRNYXAgaW49IlNvdXJjZUdyYXBoaWMiIGluMj0ibiIgc2NhbGU9IjMiIHhDaGFubmVsU2VsZWN0b3I9IlIiIHlDaGFubmVsU2VsZWN0b3I9IkciLz48L2ZpbHRlcj48L2RlZnM+PGcgZmlsdGVyPSJ1cmwoI3dvYikiPjxwYXRoIGQ9Ik0xMiA3NSBhODggNjIgMCAxIDAgMTc2IDAgYTg4IDYyIDAgMSAwIC0xNzYgMCBaIiBmaWxsPSIjRTk5MTlGIi8+PHBhdGggZD0iTTEyIDc1IGE4OCA2MiAwIDEgMCAxNzYgMCBhODggNjIgMCAxIDAgLTE3NiAwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMjggNzUgYTcyIDQ4IDAgMSAwIDE0NCAwIGE3MiA0OCAwIDEgMCAtMTQ0IDAgWiIgZmlsbD0iI0I4NDQ1OCIvPjxwYXRoIGQ9Ik0yOCA3NSBhNzIgNDggMCAxIDAgMTQ0IDAgYTcyIDQ4IDAgMSAwIC0xNDQgMCBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTI0IDc2IGEyMCAzMiAwIDEgMCA0MCAwIGEyMCAzMiAwIDEgMCAtNDAgMCBaIiBmaWxsPSIjRjJBN0I0Ii8+PHBhdGggZD0iTTEzNiA3NiBhMjAgMzIgMCAxIDAgNDAgMCBhMjAgMzIgMCAxIDAgLTQwIDAgWiIgZmlsbD0iI0YyQTdCNCIvPjxwYXRoIGQ9Ik02NCAzMiBINzEgUTc1IDMyIDc1IDM2IFY0MyBRNzUgNDcgNzEgNDcgSDY0IFE2MCA0NyA2MCA0MyBWMzYgUTYwIDMyIDY0IDMyIFoiIGZpbGw9IiNGRkZGRkYiLz48cGF0aCBkPSJNNjQgMzIgSDcxIFE3NSAzMiA3NSAzNiBWNDMgUTc1IDQ3IDcxIDQ3IEg2NCBRNjAgNDcgNjAgNDMgVjM2IFE2MCAzMiA2NCAzMiBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNODAgMjggSDg3IFE5MSAyOCA5MSAzMiBWMzkgUTkxIDQzIDg3IDQzIEg4MCBRNzYgNDMgNzYgMzkgVjMyIFE3NiAyOCA4MCAyOCBaIiBmaWxsPSIjRkZGRkZGIi8+PHBhdGggZD0iTTgwIDI4IEg4NyBROTEgMjggOTEgMzIgVjM5IFE5MSA0MyA4NyA0MyBIODAgUTc2IDQzIDc2IDM5IFYzMiBRNzYgMjggODAgMjggWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjIuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTk2IDI4IEgxMDMgUTEwNyAyOCAxMDcgMzIgVjM5IFExMDcgNDMgMTAzIDQzIEg5NiBROTIgNDMgOTIgMzkgVjMyIFE5MiAyOCA5NiAyOCBaIiBmaWxsPSIjRkZGRkZGIi8+PHBhdGggZD0iTTk2IDI4IEgxMDMgUTEwNyAyOCAxMDcgMzIgVjM5IFExMDcgNDMgMTAzIDQzIEg5NiBROTIgNDMgOTIgMzkgVjMyIFE5MiAyOCA5NiAyOCBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMTEyIDI4IEgxMTkgUTEyMyAyOCAxMjMgMzIgVjM5IFExMjMgNDMgMTE5IDQzIEgxMTIgUTEwOCA0MyAxMDggMzkgVjMyIFExMDggMjggMTEyIDI4IFoiIGZpbGw9IiNGRkZGRkYiLz48cGF0aCBkPSJNMTEyIDI4IEgxMTkgUTEyMyAyOCAxMjMgMzIgVjM5IFExMjMgNDMgMTE5IDQzIEgxMTIgUTEwOCA0MyAxMDggMzkgVjMyIFExMDggMjggMTEyIDI4IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xMjggMzIgSDEzNSBRMTM5IDMyIDEzOSAzNiBWNDMgUTEzOSA0NyAxMzUgNDcgSDEyOCBRMTI0IDQ3IDEyNCA0MyBWMzYgUTEyNCAzMiAxMjggMzIgWiIgZmlsbD0iI0ZGRkZGRiIvPjxwYXRoIGQ9Ik0xMjggMzIgSDEzNSBRMTM5IDMyIDEzOSAzNiBWNDMgUTEzOSA0NyAxMzUgNDcgSDEyOCBRMTI0IDQ3IDEyNCA0MyBWMzYgUTEyNCAzMiAxMjggMzIgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjIuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTcwIDEwNiBINzYgUTgwIDEwNiA4MCAxMTAgVjExNSBRODAgMTE5IDc2IDExOSBINzAgUTY2IDExOSA2NiAxMTUgVjExMCBRNjYgMTA2IDcwIDEwNiBaIiBmaWxsPSIjRkZGRkZGIi8+PHBhdGggZD0iTTcwIDEwNiBINzYgUTgwIDEwNiA4MCAxMTAgVjExNSBRODAgMTE5IDc2IDExOSBINzAgUTY2IDExOSA2NiAxMTUgVjExMCBRNjYgMTA2IDcwIDEwNiBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNODYgMTA2IEg5MiBROTYgMTA2IDk2IDExMCBWMTE1IFE5NiAxMTkgOTIgMTE5IEg4NiBRODIgMTE5IDgyIDExNSBWMTEwIFE4MiAxMDYgODYgMTA2IFoiIGZpbGw9IiNGRkZGRkYiLz48cGF0aCBkPSJNODYgMTA2IEg5MiBROTYgMTA2IDk2IDExMCBWMTE1IFE5NiAxMTkgOTIgMTE5IEg4NiBRODIgMTE5IDgyIDExNSBWMTEwIFE4MiAxMDYgODYgMTA2IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xMDIgMTA2IEgxMDggUTExMiAxMDYgMTEyIDExMCBWMTE1IFExMTIgMTE5IDEwOCAxMTkgSDEwMiBROTggMTE5IDk4IDExNSBWMTEwIFE5OCAxMDYgMTAyIDEwNiBaIiBmaWxsPSIjRkZGRkZGIi8+PHBhdGggZD0iTTEwMiAxMDYgSDEwOCBRMTEyIDEwNiAxMTIgMTEwIFYxMTUgUTExMiAxMTkgMTA4IDExOSBIMTAyIFE5OCAxMTkgOTggMTE1IFYxMTAgUTk4IDEwNiAxMDIgMTA2IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xMTggMTA2IEgxMjQgUTEyOCAxMDYgMTI4IDExMCBWMTE1IFExMjggMTE5IDEyNCAxMTkgSDExOCBRMTE0IDExOSAxMTQgMTE1IFYxMTAgUTExNCAxMDYgMTE4IDEwNiBaIiBmaWxsPSIjRkZGRkZGIi8+PHBhdGggZD0iTTExOCAxMDYgSDEyNCBRMTI4IDEwNiAxMjggMTEwIFYxMTUgUTEyOCAxMTkgMTI0IDExOSBIMTE4IFExMTQgMTE5IDExNCAxMTUgVjExMCBRMTE0IDEwNiAxMTggMTA2IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik02MiA5MiBhMzggMTkgMCAxIDAgNzYgMCBhMzggMTkgMCAxIDAgLTc2IDAgWiIgZmlsbD0iI0Y0OUFCMyIvPjxwYXRoIGQ9Ik02MiA5MiBhMzggMTkgMCAxIDAgNzYgMCBhMzggMTkgMCAxIDAgLTc2IDAgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xMDAgODAgUTEwMSA5MiAxMDAgMTA0IiBmaWxsPSJub25lIiBzdHJva2U9IiNEOTc2OEYiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMzQgNjIgUTQ0IDU2IDUyIDY0IFE1OCA3MiA1MiA4MCBRNDYgOTAgMzggODQgUTMwIDc2IDM0IDYyIFoiIGZpbGw9IiNGQUZBRjIiLz48cGF0aCBkPSJNMzQgNjIgUTQ0IDU2IDUyIDY0IFE1OCA3MiA1MiA4MCBRNDYgOTAgMzggODQgUTMwIDc2IDM0IDYyIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xNTAgNjQgUTE2MCA1OCAxNjYgNjggUTE3MCA4MCAxNjIgODggUTE1MiA5MiAxNDggODIgUTE0NCA3MiAxNTAgNjQgWiIgZmlsbD0iI0QyM0E1MiIvPjxwYXRoIGQ9Ik0xNTAgNjQgUTE2MCA1OCAxNjYgNjggUTE3MCA4MCAxNjIgODggUTE1MiA5MiAxNDggODIgUTE0NCA3MiAxNTAgNjQgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjIuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTIyIDczIGEyMiAyMiAwIDEgMCA0NCAwIGEyMiAyMiAwIDEgMCAtNDQgMCBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtZGFzaGFycmF5PSI2IDUiLz48cGF0aCBkPSJNMTM1IDc2IGEyMiAyMiAwIDEgMCA0NCAwIGEyMiAyMiAwIDEgMCAtNDQgMCBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtZGFzaGFycmF5PSI2IDUiLz48L2c+PC9zdmc+",
+"oral_tu":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMDAiIGhlaWdodD0iMTUwIiB2aWV3Qm94PSIwIDAgMjAwIDE1MCI+PGRlZnM+PGZpbHRlciBpZD0id29iIiBmaWx0ZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9Ii0yMCIgeT0iLTIwIiB3aWR0aD0iMjQwIiBoZWlnaHQ9IjE5MCI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuMDMiIG51bU9jdGF2ZXM9IjIiIHNlZWQ9IjU4IiByZXN1bHQ9Im4iLz48ZmVEaXNwbGFjZW1lbnRNYXAgaW49IlNvdXJjZUdyYXBoaWMiIGluMj0ibiIgc2NhbGU9IjMiIHhDaGFubmVsU2VsZWN0b3I9IlIiIHlDaGFubmVsU2VsZWN0b3I9IkciLz48L2ZpbHRlcj48L2RlZnM+PGcgZmlsdGVyPSJ1cmwoI3dvYikiPjxwYXRoIGQ9Ik0xMiA3NSBhODggNjIgMCAxIDAgMTc2IDAgYTg4IDYyIDAgMSAwIC0xNzYgMCBaIiBmaWxsPSIjRTk5MTlGIi8+PHBhdGggZD0iTTEyIDc1IGE4OCA2MiAwIDEgMCAxNzYgMCBhODggNjIgMCAxIDAgLTE3NiAwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMjggNzUgYTcyIDQ4IDAgMSAwIDE0NCAwIGE3MiA0OCAwIDEgMCAtMTQ0IDAgWiIgZmlsbD0iI0I4NDQ1OCIvPjxwYXRoIGQ9Ik0yOCA3NSBhNzIgNDggMCAxIDAgMTQ0IDAgYTcyIDQ4IDAgMSAwIC0xNDQgMCBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTI0IDc2IGEyMCAzMiAwIDEgMCA0MCAwIGEyMCAzMiAwIDEgMCAtNDAgMCBaIiBmaWxsPSIjRjJBN0I0Ii8+PHBhdGggZD0iTTEzNiA3NiBhMjAgMzIgMCAxIDAgNDAgMCBhMjAgMzIgMCAxIDAgLTQwIDAgWiIgZmlsbD0iI0YyQTdCNCIvPjxwYXRoIGQ9Ik02NCAzMiBINzEgUTc1IDMyIDc1IDM2IFY0MyBRNzUgNDcgNzEgNDcgSDY0IFE2MCA0NyA2MCA0MyBWMzYgUTYwIDMyIDY0IDMyIFoiIGZpbGw9IiNGRkZGRkYiLz48cGF0aCBkPSJNNjQgMzIgSDcxIFE3NSAzMiA3NSAzNiBWNDMgUTc1IDQ3IDcxIDQ3IEg2NCBRNjAgNDcgNjAgNDMgVjM2IFE2MCAzMiA2NCAzMiBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNODAgMjggSDg3IFE5MSAyOCA5MSAzMiBWMzkgUTkxIDQzIDg3IDQzIEg4MCBRNzYgNDMgNzYgMzkgVjMyIFE3NiAyOCA4MCAyOCBaIiBmaWxsPSIjRkZGRkZGIi8+PHBhdGggZD0iTTgwIDI4IEg4NyBROTEgMjggOTEgMzIgVjM5IFE5MSA0MyA4NyA0MyBIODAgUTc2IDQzIDc2IDM5IFYzMiBRNzYgMjggODAgMjggWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjIuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTk2IDI4IEgxMDMgUTEwNyAyOCAxMDcgMzIgVjM5IFExMDcgNDMgMTAzIDQzIEg5NiBROTIgNDMgOTIgMzkgVjMyIFE5MiAyOCA5NiAyOCBaIiBmaWxsPSIjRkZGRkZGIi8+PHBhdGggZD0iTTk2IDI4IEgxMDMgUTEwNyAyOCAxMDcgMzIgVjM5IFExMDcgNDMgMTAzIDQzIEg5NiBROTIgNDMgOTIgMzkgVjMyIFE5MiAyOCA5NiAyOCBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMTEyIDI4IEgxMTkgUTEyMyAyOCAxMjMgMzIgVjM5IFExMjMgNDMgMTE5IDQzIEgxMTIgUTEwOCA0MyAxMDggMzkgVjMyIFExMDggMjggMTEyIDI4IFoiIGZpbGw9IiNGRkZGRkYiLz48cGF0aCBkPSJNMTEyIDI4IEgxMTkgUTEyMyAyOCAxMjMgMzIgVjM5IFExMjMgNDMgMTE5IDQzIEgxMTIgUTEwOCA0MyAxMDggMzkgVjMyIFExMDggMjggMTEyIDI4IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xMjggMzIgSDEzNSBRMTM5IDMyIDEzOSAzNiBWNDMgUTEzOSA0NyAxMzUgNDcgSDEyOCBRMTI0IDQ3IDEyNCA0MyBWMzYgUTEyNCAzMiAxMjggMzIgWiIgZmlsbD0iI0ZGRkZGRiIvPjxwYXRoIGQ9Ik0xMjggMzIgSDEzNSBRMTM5IDMyIDEzOSAzNiBWNDMgUTEzOSA0NyAxMzUgNDcgSDEyOCBRMTI0IDQ3IDEyNCA0MyBWMzYgUTEyNCAzMiAxMjggMzIgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjIuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTcwIDEwNiBINzYgUTgwIDEwNiA4MCAxMTAgVjExNSBRODAgMTE5IDc2IDExOSBINzAgUTY2IDExOSA2NiAxMTUgVjExMCBRNjYgMTA2IDcwIDEwNiBaIiBmaWxsPSIjRkZGRkZGIi8+PHBhdGggZD0iTTcwIDEwNiBINzYgUTgwIDEwNiA4MCAxMTAgVjExNSBRODAgMTE5IDc2IDExOSBINzAgUTY2IDExOSA2NiAxMTUgVjExMCBRNjYgMTA2IDcwIDEwNiBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNODYgMTA2IEg5MiBROTYgMTA2IDk2IDExMCBWMTE1IFE5NiAxMTkgOTIgMTE5IEg4NiBRODIgMTE5IDgyIDExNSBWMTEwIFE4MiAxMDYgODYgMTA2IFoiIGZpbGw9IiNGRkZGRkYiLz48cGF0aCBkPSJNODYgMTA2IEg5MiBROTYgMTA2IDk2IDExMCBWMTE1IFE5NiAxMTkgOTIgMTE5IEg4NiBRODIgMTE5IDgyIDExNSBWMTEwIFE4MiAxMDYgODYgMTA2IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xMDIgMTA2IEgxMDggUTExMiAxMDYgMTEyIDExMCBWMTE1IFExMTIgMTE5IDEwOCAxMTkgSDEwMiBROTggMTE5IDk4IDExNSBWMTEwIFE5OCAxMDYgMTAyIDEwNiBaIiBmaWxsPSIjRkZGRkZGIi8+PHBhdGggZD0iTTEwMiAxMDYgSDEwOCBRMTEyIDEwNiAxMTIgMTEwIFYxMTUgUTExMiAxMTkgMTA4IDExOSBIMTAyIFE5OCAxMTkgOTggMTE1IFYxMTAgUTk4IDEwNiAxMDIgMTA2IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xMTggMTA2IEgxMjQgUTEyOCAxMDYgMTI4IDExMCBWMTE1IFExMjggMTE5IDEyNCAxMTkgSDExOCBRMTE0IDExOSAxMTQgMTE1IFYxMTAgUTExNCAxMDYgMTE4IDEwNiBaIiBmaWxsPSIjRkZGRkZGIi8+PHBhdGggZD0iTTExOCAxMDYgSDEyNCBRMTI4IDEwNiAxMjggMTEwIFYxMTUgUTEyOCAxMTkgMTI0IDExOSBIMTE4IFExMTQgMTE5IDExNCAxMTUgVjExMCBRMTE0IDEwNiAxMTggMTA2IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik02MiA5MiBhMzggMTkgMCAxIDAgNzYgMCBhMzggMTkgMCAxIDAgLTc2IDAgWiIgZmlsbD0iI0Y0OUFCMyIvPjxwYXRoIGQ9Ik02MiA5MiBhMzggMTkgMCAxIDAgNzYgMCBhMzggMTkgMCAxIDAgLTc2IDAgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xMDAgODAgUTEwMSA5MiAxMDAgMTA0IiBmaWxsPSJub25lIiBzdHJva2U9IiNEOTc2OEYiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMTE5IDg2IGExMyAxMSAwIDEgMCAyNiAwIGExMyAxMSAwIDEgMCAtMjYgMCBaIiBmaWxsPSIjRTA2QTgyIi8+PHBhdGggZD0iTTExOSA4NiBhMTMgMTEgMCAxIDAgMjYgMCBhMTMgMTEgMCAxIDAgLTI2IDAgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjMuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTEyNiA4MCBRMTMwIDc3IDEzNSA3OSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjIuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTExMCA4NiBhMjIgMjIgMCAxIDAgNDQgMCBhMjIgMjIgMCAxIDAgLTQ0IDAgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjIuNSIgc3Ryb2tlLWRhc2hhcnJheT0iNiA1Ii8+PC9nPjwvc3ZnPg==",
+"oral_ying":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMDAiIGhlaWdodD0iMTUwIiB2aWV3Qm94PSIwIDAgMjAwIDE1MCI+PGRlZnM+PGZpbHRlciBpZD0id29iIiBmaWx0ZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9Ii0yMCIgeT0iLTIwIiB3aWR0aD0iMjQwIiBoZWlnaHQ9IjE5MCI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuMDMiIG51bU9jdGF2ZXM9IjIiIHNlZWQ9IjU5IiByZXN1bHQ9Im4iLz48ZmVEaXNwbGFjZW1lbnRNYXAgaW49IlNvdXJjZUdyYXBoaWMiIGluMj0ibiIgc2NhbGU9IjMiIHhDaGFubmVsU2VsZWN0b3I9IlIiIHlDaGFubmVsU2VsZWN0b3I9IkciLz48L2ZpbHRlcj48L2RlZnM+PGcgZmlsdGVyPSJ1cmwoI3dvYikiPjxwYXRoIGQ9Ik0yMiA3NiBhMzQgNTAgMCAxIDAgNjggMCBhMzQgNTAgMCAxIDAgLTY4IDAgWiIgZmlsbD0iI0U5OTE5RiIvPjxwYXRoIGQ9Ik0yMiA3NiBhMzQgNTAgMCAxIDAgNjggMCBhMzQgNTAgMCAxIDAgLTY4IDAgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0zMiA3NiBhMjQgMzggMCAxIDAgNDggMCBhMjQgMzggMCAxIDAgLTQ4IDAgWiIgZmlsbD0iI0I4NDQ1OCIvPjxwYXRoIGQ9Ik0zMiA3NiBhMjQgMzggMCAxIDAgNDggMCBhMjQgMzggMCAxIDAgLTQ4IDAgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0yMiA0NiBINjggUTc2IDQ2IDc2IDU0IFY1NCBRNzYgNjIgNjggNjIgSDIyIFExNCA2MiAxNCA1NCBWNTQgUTE0IDQ2IDIyIDQ2IFoiIGZpbGw9IiNGRkQ5QzIiLz48cGF0aCBkPSJNMjIgNDYgSDY4IFE3NiA0NiA3NiA1NCBWNTQgUTc2IDYyIDY4IDYyIEgyMiBRMTQgNjIgMTQgNTQgVjU0IFExNCA0NiAyMiA0NiBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTYyIDUwIFE2OCA1NCA2MiA1OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0yMCA2NiBINjggUTc2IDY2IDc2IDc0IFY3NCBRNzYgODIgNjggODIgSDIwIFExMiA4MiAxMiA3NCBWNzQgUTEyIDY2IDIwIDY2IFoiIGZpbGw9IiNGRkQ5QzIiLz48cGF0aCBkPSJNMjAgNjYgSDY4IFE3NiA2NiA3NiA3NCBWNzQgUTc2IDgyIDY4IDgyIEgyMCBRMTIgODIgMTIgNzQgVjc0IFExMiA2NiAyMCA2NiBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTYyIDcwIFE2OCA3NCA2MiA3OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0yMiA4NiBINjggUTc2IDg2IDc2IDk0IFY5NCBRNzYgMTAyIDY4IDEwMiBIMjIgUTE0IDEwMiAxNCA5NCBWOTQgUTE0IDg2IDIyIDg2IFoiIGZpbGw9IiNGRkQ5QzIiLz48cGF0aCBkPSJNMjIgODYgSDY4IFE3NiA4NiA3NiA5NCBWOTQgUTc2IDEwMiA2OCAxMDIgSDIyIFExNCAxMDIgMTQgOTQgVjk0IFExNCA4NiAyMiA4NiBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTYyIDkwIFE2OCA5NCA2MiA5OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik00MCAxMzIgTDUwIDE0MiBMNzAgMTE4IiBmaWxsPSJub25lIiBzdHJva2U9IiMyRThCNTciIHN0cm9rZS13aWR0aD0iNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTExNCA3NiBhMzQgMjQgMCAxIDAgNjggMCBhMzQgMjQgMCAxIDAgLTY4IDAgWiIgZmlsbD0iI0U5OTE5RiIvPjxwYXRoIGQ9Ik0xMTQgNzYgYTM0IDI0IDAgMSAwIDY4IDAgYTM0IDI0IDAgMSAwIC02OCAwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMTI0IDc2IGEyNCAxMiAwIDEgMCA0OCAwIGEyNCAxMiAwIDEgMCAtNDggMCBaIiBmaWxsPSIjQjg0NDU4Ii8+PHBhdGggZD0iTTEyNCA3NiBhMjQgMTIgMCAxIDAgNDggMCBhMjQgMTIgMCAxIDAgLTQ4IDAgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xMTIgNjggSDE2MCBRMTY4IDY4IDE2OCA3NiBWNzYgUTE2OCA4NCAxNjAgODQgSDExMiBRMTA0IDg0IDEwNCA3NiBWNzYgUTEwNCA2OCAxMTIgNjggWiIgZmlsbD0iI0ZGRDlDMiIvPjxwYXRoIGQ9Ik0xMTIgNjggSDE2MCBRMTY4IDY4IDE2OCA3NiBWNzYgUTE2OCA4NCAxNjAgODQgSDExMiBRMTA0IDg0IDEwNCA3NiBWNzYgUTEwNCA2OCAxMTIgNjggWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xNTQgNzIgUTE2MCA3NiAxNTQgODAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMTA4IDg4IEgxNTAgUTE1OCA4OCAxNTggOTYgVjk2IFExNTggMTA0IDE1MCAxMDQgSDEwOCBRMTAwIDEwNCAxMDAgOTYgVjk2IFExMDAgODggMTA4IDg4IFoiIGZpbGw9IiNGRkQ5QzIiLz48cGF0aCBkPSJNMTA4IDg4IEgxNTAgUTE1OCA4OCAxNTggOTYgVjk2IFExNTggMTA0IDE1MCAxMDQgSDEwOCBRMTAwIDEwNCAxMDAgOTYgVjk2IFExMDAgODggMTA4IDg4IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMTQ0IDkyIFExNTAgOTYgMTQ0IDEwMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xMzQgMTE4IEwxNjIgMTQyIE0xNjIgMTE4IEwxMzQgMTQyIiBmaWxsPSJub25lIiBzdHJva2U9IiNDODM0NEMiIHN0cm9rZS13aWR0aD0iNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9nPjwvc3ZnPg==",
+"oral_zhong":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMDAiIGhlaWdodD0iMTUwIiB2aWV3Qm94PSIwIDAgMjAwIDE1MCI+PGRlZnM+PGZpbHRlciBpZD0id29iIiBmaWx0ZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9Ii0yMCIgeT0iLTIwIiB3aWR0aD0iMjQwIiBoZWlnaHQ9IjE5MCI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuMDMiIG51bU9jdGF2ZXM9IjIiIHNlZWQ9IjYwIiByZXN1bHQ9Im4iLz48ZmVEaXNwbGFjZW1lbnRNYXAgaW49IlNvdXJjZUdyYXBoaWMiIGluMj0ibiIgc2NhbGU9IjMiIHhDaGFubmVsU2VsZWN0b3I9IlIiIHlDaGFubmVsU2VsZWN0b3I9IkciLz48L2ZpbHRlcj48L2RlZnM+PGcgZmlsdGVyPSJ1cmwoI3dvYikiPjxwYXRoIGQ9Ik00NSAxMDQgSDU5IFE2NSAxMDQgNjUgMTEwIFYxMzYgUTY1IDE0MiA1OSAxNDIgSDQ1IFEzOSAxNDIgMzkgMTM2IFYxMTAgUTM5IDEwNCA0NSAxMDQgWiIgZmlsbD0iI0ZGRDlDMiIvPjxwYXRoIGQ9Ik00NSAxMDQgSDU5IFE2NSAxMDQgNjUgMTEwIFYxMzYgUTY1IDE0MiA1OSAxNDIgSDQ1IFEzOSAxNDIgMzkgMTM2IFYxMTAgUTM5IDEwNCA0NSAxMDQgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjMuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTE4IDY2IGEzNCA0MiAwIDEgMCA2OCAwIGEzNCA0MiAwIDEgMCAtNjggMCBaIiBmaWxsPSIjRkZEOUMyIi8+PHBhdGggZD0iTTE4IDY2IGEzNCA0MiAwIDEgMCA2OCAwIGEzNCA0MiAwIDEgMCAtNjggMCBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTE4IDU4IFE1MiA2IDg2IDU4IiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PGNpcmNsZSBjeD0iNDAiIGN5PSI2MiIgcj0iMy41IiBmaWxsPSIjM2EzYTNhIi8+PGNpcmNsZSBjeD0iNjQiIGN5PSI2MiIgcj0iMy41IiBmaWxsPSIjM2EzYTNhIi8+PHBhdGggZD0iTTQzIDg2IFE1MiA5MSA2MSA4NiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xMzMgMTA0IEgxNDcgUTE1MyAxMDQgMTUzIDExMCBWMTM2IFExNTMgMTQyIDE0NyAxNDIgSDEzMyBRMTI3IDE0MiAxMjcgMTM2IFYxMTAgUTEyNyAxMDQgMTMzIDEwNCBaIiBmaWxsPSIjRkZEOUMyIi8+PHBhdGggZD0iTTEzMyAxMDQgSDE0NyBRMTUzIDEwNCAxNTMgMTEwIFYxMzYgUTE1MyAxNDIgMTQ3IDE0MiBIMTMzIFExMjcgMTQyIDEyNyAxMzYgVjExMCBRMTI3IDEwNCAxMzMgMTA0IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhM2EzYSIgc3Ryb2tlLXdpZHRoPSIzLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xMDYgNjYgYTM0IDQyIDAgMSAwIDY4IDAgYTM0IDQyIDAgMSAwIC02OCAwIFoiIGZpbGw9IiNGRkQ5QzIiLz48cGF0aCBkPSJNMTA2IDY2IGEzNCA0MiAwIDEgMCA2OCAwIGEzNCA0MiAwIDEgMCAtNjggMCBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTEwNiA1OCBRMTQwIDYgMTc0IDU4IiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PGNpcmNsZSBjeD0iMTI4IiBjeT0iNjIiIHI9IjMuNSIgZmlsbD0iIzNhM2EzYSIvPjxjaXJjbGUgY3g9IjE1MiIgY3k9IjYyIiByPSIzLjUiIGZpbGw9IiMzYTNhM2EiLz48cGF0aCBkPSJNMTMxIDg2IFExNDAgOTEgMTQ5IDg2IiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTE2MCA4MCBRMTg4IDg4IDE4NCAxMTIgUTE4MCAxMzIgMTU2IDEzMiBRMTUwIDEyMCAxNTIgMTA4IFExNjIgMTAwIDE2MCA4MCBaIiBmaWxsPSIjRjlDMUFDIi8+PHBhdGggZD0iTTE2MCA4MCBRMTg4IDg4IDE4NCAxMTIgUTE4MCAxMzIgMTU2IDEzMiBRMTUwIDEyMCAxNTIgMTA4IFExNjIgMTAwIDE2MCA4MCBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMzYTNhM2EiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMTQ0IDEwNiBhMjQgMjQgMCAxIDAgNDggMCBhMjQgMjQgMCAxIDAgLTQ4IDAgWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjIuNSIgc3Ryb2tlLWRhc2hhcnJheT0iNiA1Ii8+PC9nPjwvc3ZnPg=="};
+
+/* =========================================================================
+   遊戲內容（改內容只要改這一段）
+   量表：精神 alert（0～100）、時間餘裕 buffer（分鐘，負的就是遲到）、口腔健康 mouth（0～100）、檳榔 betel（顆）、友情 friend（0～100）
+   薪水：運費 pay 元，遲到每 10 分鐘扣 1 成（cutPer10，不滿 10 分鐘也算）；超速罰單 fine 元，駕駛自己付
+   fx：alert / buffer / mouth / betel / friend 的變化；crash：下一段精神多掉 10（檳榔的效果很短）
+   tone：good 好方法／mix 有用但有代價／bad 小心
+   no：畫面上的「第幾段」；if：late 只有遲到時才出現、safe 沒出車禍才出現；crashView：出車禍時這一段改用的內容
+   view：這一段的畫面。mode：drive 開車／jam 塞車／rest 休息站／dock 卸貨區／home 家門口／hospital 病房；sky：天色；bubble：別人說的話
+   act：選了之後的演出。heart 心跳發熱（檳榔）／coffee 喝完馬上要開進休息站上廁所／stop 停車休息（min 分鐘；rest:true 開進休息站；sleep:true 閉眼睡覺）
+        ／wind 開窗的風／bubble 對話框／splash 洗臉／thaw 暖起來／speed 加速趕路（精神 ≥ tiredCrash 被開罰單，太累就出車禍）
+   outcome：speed 兩種結果各自的回饋；figs：回饋下面放「破斑硬突腫」對照圖
+   policy：當完老闆「用新規則再開一次」時，這一段依選到的改變換成的內容（shift 排班／rest 休息區／free 無檳職場／check 口腔篩檢）
+   fbFlex：選了「排班」（期限有彈性）時改用的回饋
+   ========================================================================= */
+var GAME = {
+  start: { alert: 50, buffer: 30, mouth: 100, clock: 180, friend: 60 },   // 03:00 出發
+  pay: 2000,          // 這一趟的運費（元）
+  cutPer10: 0.1,      // 遲到每 10 分鐘扣 1 成
+  fine: 3000,         // 高速公路超速罰 3,000～6,000 元（道路交通管理處罰條例第 33 條），這裡用最低的 3,000
+  rushGain: 10,       // 加速趕路：追回 10 分鐘
+  tiredCrash: 40,     // 精神低於 40 還加速：出車禍
+  flex: { alert: 65, buffer: 60, deadline: '08:30' },   // 選了「排班」再開一次：前一晚睡得比較夠、期限改到 08:30，晚到不扣錢
+  decay: 15,          // 每過一段時間，精神少 15（第 2～4 段）
+  crash: 10,          // 檳榔退了，精神再多少 10
+  toilet: 15,         // 喝咖啡後開進休息站上廁所：15 分鐘
+  traffic: 20,        // 第 4 段塞車：20 分鐘
+  drowsy: 25,         // 精神低於 25：差點打瞌睡
+  scenes: [
+    {
+      id: 'sleepy1', no: 1, time: '04:30', clock: 270, tag: '情境 1／好想睡', icon: 'nap',
+      view: { mode: 'drive', sky: 'night' },
+      title: '高速公路上，眼皮好重', en: 'You\'re so sleepy. What do you do?',
+      story: '凌晨 3 點出發，已經開了一個半小時。高速公路很安靜，你一直打哈欠。',
+      choices: [
+        { icon: 'quid', zh: '嚼一顆檳榔', en: 'Chew a betel nut', fx: { alert: 25, mouth: -6, betel: 1 }, crash: true, tone: 'mix', act: { t: 'heart' },
+          head: '真的有精神了，可是……', headEn: 'It works, but…',
+          fb: '檳榔裡的檳榔鹼會讓人興奮、心跳加快、身體發熱，所以你真的覺得清醒了。可是這個效果很短，退了之後會更想睡，要一顆接一顆。檳榔子被國際癌症研究署列為第 1 類：確定會致癌。' },
+        { icon: 'coffee', zh: '喝一大杯咖啡', en: 'Drink a big coffee', fx: { alert: 18, buffer: -15 }, tone: 'mix', act: { t: 'coffee' },
+          head: '有精神了，不過……', headEn: 'It works, but…',
+          fb: '咖啡因也能提神，也會讓人依賴，喝太多會心悸、睡不好；國際癌症研究署把咖啡列在第 3 類（無法歸類為致癌物）。另外，咖啡因有輕微的利尿作用，喝完沒多久就想上廁所。開大貨車不能隨便停，只好開進休息站，又花了 15 分鐘。' },
+        { icon: 'nap', zh: '開到休息站，睡 15 分鐘', en: 'Take a 15-minute nap', fx: { alert: 35, buffer: -15 }, tone: 'good', act: { t: 'stop', min: 15, rest: true, sleep: true, text: 'Zzz…<small>在休息站睡 15 分鐘 Resting 15 minutes</small>' },
+          head: '身體真正需要的是休息', headEn: 'Rest is what you need',
+          fb: '累了就到休息站睡 15 分鐘，是最直接的方法。代價是花了時間：期限越趕，越難這樣做。',
+          fbFlex: '累了就到休息站睡 15 分鐘。期限有彈性，睡一下也不怕遲到、被扣錢。' },
+        { icon: 'wind', zh: '開窗吹風、喝口水', en: 'Open the window, drink water', fx: { alert: 8 }, tone: 'mix', act: { t: 'wind' },
+          head: '有一點用', headEn: 'It helps a little',
+          fb: '開窗吹風、喝水，可以讓人清醒一點，可是撐不了多久。真的很想睡的時候，最需要的還是休息。' }
+      ]
+    },
+    {
+      id: 'sleepy2', no: 2, time: '05:30', clock: 330, tag: '情境 2／又累了', icon: 'warn',
+      view: { mode: 'drive', sky: 'predawn' },
+      title: '天還沒亮，又開始想睡', en: 'Sleepy again. What now?',
+      story: '又過了一個小時，天還沒亮。你揉揉眼睛，前面的路好像越來越模糊。',
+      choices: [
+        { icon: 'quid', zh: '嚼一顆檳榔', zhAgain: '再來一顆檳榔', en: 'Chew a betel nut', enAgain: 'One more betel nut', fx: { alert: 25, mouth: -6, betel: 1 }, crash: true, tone: 'mix', act: { t: 'heart' },
+          head: '又有精神了，可是……', headEn: 'It works, but…',
+          fb: '檳榔鹼讓你又清醒了一下。可是這個效果很短，退了之後會更想睡，要一顆接一顆。檳榔子是第 1 類致癌物。',
+          fbAgain: '你發現了嗎？剛剛那顆的精神已經退了，所以又想要下一顆，這就是「一顆接一顆」。檳榔是四大成癮物之一，越吃越多，停下來會不舒服。' },
+        { icon: 'shoe', zh: '下車伸展、走一走', en: 'Get out and stretch', fx: { alert: 12, buffer: -5 }, tone: 'good', act: { t: 'stop', min: 5, rest: true, text: '伸展、走一走<small>在休息站下車動一動 5 分鐘 Stretching 5 minutes</small>' },
+          head: '好方法', headEn: 'Good idea',
+          fb: '下車伸展、走一走，身體動起來，人會清醒一點，只花幾分鐘。' },
+        { icon: 'nap', zh: '開到休息站，睡 15 分鐘', en: 'Take a 15-minute nap', fx: { alert: 35, buffer: -15 }, tone: 'good', act: { t: 'stop', min: 15, rest: true, sleep: true, text: 'Zzz…<small>在休息站睡 15 分鐘 Resting 15 minutes</small>' },
+          head: '精神回來了', headEn: 'Much better',
+          fb: '睡 15 分鐘，精神回來很多。只是時間又少了一些。',
+          fbFlex: '睡 15 分鐘，精神回來很多。期限有彈性，不用擔心時間。' },
+        { icon: 'truck', zh: '再撐一下，繼續開', en: 'Keep driving', fx: {}, tone: 'bad', act: { t: 'none' },
+          head: '小心', headEn: 'Careful',
+          fb: '硬撐的時候，精神會越來越差。疲勞駕駛很危險，不只危害自己，也會危害路上的其他人。' }
+      ]
+    },
+    {
+      id: 'offer', no: 3, time: '06:15', clock: 375, tag: '情境 3／同事遞檳榔', icon: 'quid', friend: true,
+      policy: { free: {
+        tag: '情境 3／同事遞口香糖', icon: 'gum',
+        view: { mode: 'rest', sky: 'dawn', bubble: { icon: 'gum', text: '「來，嚼片口香糖提神！」' } },
+        title: '休息站裡，同事遞給你一片口香糖', en: 'A coworker offers you gum.',
+        story: '你到休息站加油、上廁所，遇到同一家公司的司機大哥。公司推動「無檳職場」之後，大家改遞口香糖。他拿出一片：「來，提神啦！」',
+        choices: [
+          { icon: 'gum', zh: '收下口香糖，跟他聊聊天', en: 'Take the gum and chat', fx: { alert: 5, friend: 10 }, tone: 'good', act: { t: 'bubble', icon: 'gum', text: '「謝啦，大哥！」' },
+            head: '一樣拉近關係', headEn: 'Still friends', fb: '公司一起改變以後，遞口香糖一樣能打招呼、拉近關係，嘴巴也不用付出代價。' },
+          { icon: 'drop', zh: '「謝謝，我先去洗把臉。」', en: 'Walk away politely', fx: { alert: 8 }, tone: 'good', act: { t: 'splash' },
+            head: '也沒關係', headEn: 'No problem', fb: '大家都知道公司不鼓勵檳榔。說聲謝謝去洗把臉，大哥也不會覺得被冷落。' }
+        ]
+      } },
+      view: { mode: 'rest', sky: 'dawn', bubble: { icon: 'quid', text: '「來，提神啦！」' } },
+      title: '休息站裡，有人遞給你一顆', en: 'A coworker offers you one.',
+      story: '你到休息站加油、上廁所，遇到同一家公司的司機大哥。他常常幫你搬貨，這時從口袋拿出一顆遞給你：「來，提神啦！」',
+      choices: [
+        { icon: 'quid', zh: '收下，跟他一起嚼', en: 'Take it', fx: { alert: 20, mouth: -6, betel: 1, friend: 10 }, crash: true, tone: 'mix', act: { t: 'heart' },
+          head: '關係拉近了，可是……', headEn: 'Friendly, but…',
+          fb: '在很多工作場所，遞一顆檳榔就是打招呼、拉近關係。收下比較不尷尬，友情度上升，可是嘴巴要承擔代價。' },
+        { icon: 'gum', zh: '「謝謝大哥，我嚼口香糖就好，你要一片嗎？」', en: 'Offer gum instead', fx: { alert: 5, friend: -10 }, tone: 'good', act: { t: 'bubble', icon: 'gum', text: '「謝謝大哥，我嚼口香糖就好！」' },
+          head: '拒絕檳榔，不是拒絕他', headEn: 'Say no, stay friends',
+          fb: '你用了「提出替代」。大哥愣了一下，氣氛有點尷尬，友情度下降了。這就是「人情壓力」：拒絕需要勇氣。拒絕的是檳榔，不是這位大哥；分他一片口香糖、聊聊天，關係可以慢慢補回來。' },
+        { icon: 'drop', zh: '「謝謝，我先去洗把臉。」', en: 'Walk away politely', fx: { alert: 8, friend: -15 }, tone: 'good', act: { t: 'splash' },
+          head: '這也是一種拒絕', headEn: 'That works too',
+          fb: '「離開現場」也是拒絕的方法，洗把臉也能讓你清醒一點。可是大哥覺得被冷落，友情度下降比較多。下次見面，記得主動跟他打招呼、聊聊天。' }
+      ]
+    },
+    {
+      id: 'jam', no: 4, time: '07:20', clock: 440, tag: '情境 4／塞車', icon: 'jam', traffic: true,
+      policy: { shift: {
+        view: { mode: 'jam', sky: 'morning', bubble: { icon: 'phone', text: '老闆：「塞車就慢慢開，安全第一！」' } },
+        title: '塞車了，老闆打電話來', en: 'Traffic jam. The boss is calling.',
+        story: '離目的地剩 20 公里，前面卻塞住了。老闆打電話來：「塞車就慢慢開，期限改到 8 點半，安全第一。」'
+      } },
+      view: { mode: 'jam', sky: 'morning', bubble: { icon: 'phone', text: '老闆：「8 點前一定要到，遲到扣錢喔！」' } },
+      title: '塞車了，老闆一直催', en: 'Traffic jam. The boss is calling.',
+      story: '離目的地剩 20 公里，前面卻塞住了。老闆打電話來：「8 點前一定要到喔！遲到要扣錢！」你又累又急。',
+      choices: [
+        { icon: 'quid', zh: '嚼一顆，撐到底', en: 'Chew one and push on', fx: { alert: 25, mouth: -6, betel: 1 }, tone: 'mix', act: { t: 'heart' },
+          head: '撐住了，可是……', headEn: 'You made it, but…',
+          fb: '時間壓力，讓檳榔變得很「方便」。不是你比較壞，是工作環境讓你很難選別的。' },
+        { icon: 'phone', zh: '用免持聽筒告訴老闆：「塞車了，會晚一點，安全第一。」', en: 'Tell the boss: safety first', fx: {}, calledBoss: true, tone: 'good', act: { t: 'bubble', icon: 'phone', text: '「塞車了，會晚一點，安全第一。」' },
+          head: '安全第一', headEn: 'Safety first',
+          fb: '晚一點到，比疲勞駕駛出事好。可是遲到還是會被扣錢；如果排班一直這麼趕，每天都要面對這個兩難。',
+          fbFlex: '老闆也說安全第一。期限改到 8 點半，晚一點到也不扣錢，你可以專心開車。' },
+        { icon: 'wind', zh: '開點窗、喝口水，專心開', en: 'Stay focused', fx: { alert: 8 }, tone: 'mix', act: { t: 'wind' },
+          head: '有一點用', headEn: 'It helps a little',
+          fb: '專心開車很重要。不過精神已經很差的時候，還是要找機會休息。' }
+      ]
+    },
+    {
+      id: 'rush', no: 4, if: 'late', time: '07:40', clock: 460, tag: '情境 4／遲到了', icon: 'speed',
+      view: { mode: 'drive', sky: 'morning' },
+      title: '車流動了，可是已經來不及了', en: 'Traffic moves, but you\'re late.',
+      story: '終於過了車禍現場。你算一算：照速限開，會遲到 {late} 分鐘，運費要扣 {cut} 成（{cutMoney} 元）。',
+      choices: [
+        { icon: 'speed', zh: '踩油門，加速趕路', en: 'Speed up', fx: { buffer: 10 }, tone: 'bad', act: { t: 'speed' },
+          outcome: {
+            ticket: { head: '追回 10 分鐘，可是……', headEn: 'Caught speeding',
+              fb: '測速照相拍到你超速。高速公路超速，罰款 3,000～6,000 元，要駕駛自己付。你算一算：少扣的薪水，遠遠比不上罰單。而且開得越快，煞車距離越長，一出事就來不及。' },
+            crash: { head: '出事了', headEn: 'A crash',
+              fb: '你太累了，又開得太快。前面的車煞車，你來不及反應，撞了上去。還好沒有人有生命危險，可是你被送到醫院，貨也沒送到。疲勞加上超速，是最危險的組合。' }
+          } },
+        { icon: 'clock', zh: '照速限開，晚一點到', en: 'Keep to the speed limit', fx: {}, tone: 'good', act: { t: 'none' },
+          head: '安全第一，可是要被扣錢', headEn: 'Safe, but paid less',
+          fb: '你選擇遵守速限，平安最重要。可是遲到就會被扣錢：守規矩，薪水變少；想拿全薪，就得冒險。很多司機每天都卡在這個兩難裡。' }
+      ]
+    },
+    {
+      id: 'cold', no: 5, if: 'safe', time: '08:30', clock: 510, tag: '情境 5／好冷', icon: 'snow', arrival: true, cold: true,
+      policy: { rest: {
+        view: { mode: 'dock', sky: 'morning', bubble: { icon: 'mug', text: '休息室有熱水，先進來喝一杯！' } },
+        story: '寒流來了，你在戶外卸貨，手凍到發麻。公司在卸貨區旁邊設了休息室，有熱水和熱飲。旁邊還是有人說：「吃一粒，身體就熱了啦！」'
+      } },
+      view: { mode: 'dock', sky: 'morning', bubble: { icon: 'quid', text: '「吃一粒，身體就熱了啦！」' } },
+      title: '貨送到了，可是好冷', en: 'It\'s freezing. How do you warm up?',
+      story: '寒流來了，你在戶外卸貨，手凍到發麻。旁邊的人說：「吃一粒，身體就熱了啦！」',
+      choices: [
+        { icon: 'quid', zh: '嚼一顆，讓身體熱起來', en: 'Chew one to warm up', fx: { mouth: -6, betel: 1 }, tone: 'bad', act: { t: 'heart', myth: true },
+          head: '這是迷思', headEn: 'That\'s a myth',
+          fb: '「嚼檳榔可以取暖」是紅脣的迷思之一。熱熱的感覺只是暫時的；多喝熱水、穿暖一點就好。' },
+        { icon: 'mug', zh: '喝熱水、穿上外套', en: 'Hot water and a jacket', fx: {}, tone: 'good', act: { t: 'thaw', icon: 'mug' },
+          head: '好方法', headEn: 'Good idea',
+          fb: '多喝熱水、穿暖一點，就是課本建議的方法。' },
+        { icon: 'coffee', zh: '去便利商店買一杯熱飲', en: 'Buy a hot drink', fx: {}, tone: 'good', act: { t: 'thaw', icon: 'coffee' },
+          head: '好方法', headEn: 'Good idea',
+          fb: '熱飲讓身體暖起來，也能順便休息一下。' }
+      ]
+    },
+    {
+      id: 'home', no: 6, time: '18:00', clock: 1080, tag: '情境 6／回到家', icon: 'house',
+      policy: { check: {
+        story: '回到家，孩子拿出一張從學校帶回來的小卡，上面寫著「破、斑、硬、突、腫」：「老師說，大人可以照鏡子檢查嘴巴！」你想起公司上個月才安排大家做了口腔篩檢。'
+      } },
+      view: { mode: 'home', sky: 'evening', bubble: { icon: 'card', text: '「老師說，大人可以照鏡子檢查嘴巴！」' } },
+      title: '孩子帶回一張小卡', en: 'Your kid brings home a card.',
+      story: '回到家，孩子拿出一張從學校帶回來的小卡，上面寫著「破、斑、硬、突、腫」：「老師說，大人可以照鏡子檢查嘴巴！」',
+      crashView: {
+        tag: '情境 6／在醫院', icon: 'hospital',
+        view: { mode: 'hospital', sky: 'evening', bubble: { icon: 'card', text: '「老師說，大人可以照鏡子檢查嘴巴！」' } },
+        title: '孩子到醫院看你', en: 'Your kid visits you.',
+        story: '你躺在病床上，今晚回不了家。孩子拿出一張從學校帶回來的小卡，上面寫著「破、斑、硬、突、腫」：「老師說，大人可以照鏡子檢查嘴巴！」'
+      },
+      choices: [
+        { icon: 'mirror', zh: '對著鏡子檢查一下', en: 'Check with a mirror', fx: {}, tone: 'good', figs: true, act: { t: 'bubble', icon: 'mirror', text: '破、斑、硬、突、腫……' },
+          head: '學會了', headEn: 'Nice',
+          fb: '破：口腔破洞、潰瘍，超過 2 週沒好。斑：白斑、紅斑。硬：黏膜變硬、嘴巴張不開。突：突起的腫塊。腫：口腔或脖子腫起來。看到這些，就要去看醫生。' },
+        { icon: 'card', zh: '「我又沒怎樣。」把卡片收起來', en: 'Put it away', fx: {}, tone: 'bad', act: { t: 'bubble', icon: 'card', text: '「我又沒怎樣。」' },
+          head: '很多大人都這樣說', headEn: 'Many adults say this',
+          fb: '可是越早發現越好治療：早期發現，5 年存活率約 8 成；晚期才發現，通常不到 4 成（國健署 2023）。' },
+        { icon: 'hospital', zh: '問問看能不能做口腔黏膜檢查', en: 'Ask about a mouth check', fx: {}, tone: 'good', act: { t: 'bubble', icon: 'hospital', text: '「我可以做口腔黏膜檢查嗎？」' },
+          head: '好主意', headEn: 'Good idea',
+          fb: '政府補助口腔黏膜檢查：30 歲以上有嚼檳榔（含已戒）或吸菸的人，每 2 年 1 次，約 3 分鐘，帶健保卡到牙科或耳鼻喉科。' }
+      ]
+    }
+  ],
+  policies: [
+    { id: 'shift', icon: 'clock', zh: '排班不要太趕，留休息時間', en: 'Better schedules', cost: '代價：一天能送的貨會少一點', effect: '前一晚睡得比較夠（精神從 65 開始）；期限改到 8 點半，晚到也不扣錢，不用冒險趕路' },
+    { id: 'rest', icon: 'mug', zh: '設休息區，提供熱水和熱飲', en: 'A warm rest area', cost: '代價：要空間和經費', effect: '卸貨區旁邊有休息室，熱水、熱飲隨時有' },
+    { id: 'free', icon: 'nobetel', zh: '推動「無檳職場」', en: 'Betel-free workplace', cost: '代價：要說服大家一起遵守', effect: '同事改遞口香糖，拒絕檳榔也不會傷感情' },
+    { id: 'check', icon: 'hospital', zh: '安排口腔篩檢、介紹戒檳門診', en: 'Mouth checks & quit help', cost: '代價：要排出上班時間', effect: '公司安排口腔篩檢，上班時間就能做' }
+  ],
+  after: [
+    { time: '03:00', need: 'shift', before: '凌晨 3 點出發，前一晚只睡 4 個小時。', after: '排班留了休息時間：前一晚睡得比較夠，送貨期限也比較有彈性。' },
+    { time: '04:30', need: 'shift', before: '很想睡，可是睡 15 分鐘就怕遲到、被扣錢。', after: '累了就到休息站睡 15 分鐘，也不會遲到。' },
+    { time: '06:15', need: 'free', before: '同事遞檳榔，拒絕了怕傷感情，只能自己扛人情壓力。', after: '公司推動無檳職場：大家改遞口香糖，拒絕也不會尷尬。' },
+    { time: '07:20', need: 'shift', before: '塞車了，老闆一直催，遲到還要扣錢，忍不住想超速。', after: '期限有彈性：塞車晚一點不扣錢，不用冒險趕路。' },
+    { time: '08:30', need: 'rest', before: '沒有地方取暖，只能自己想辦法。', after: '休息區有熱水和熱飲，不用靠檳榔取暖。' },
+    { time: '18:00', need: 'check', before: '口腔檢查，要自己記得去做。', after: '公司安排口腔篩檢；想戒檳的同事，可以去戒檳門診。' }
+  ]
+};
+
+/* =========================================================================
+   天色
+   ========================================================================= */
+var SKY = {
+  night:   { sky1: '#0b1230', sky2: '#26356a', fog: '#1a2448', grass1: '#16261f', grass2: '#192c23', road1: '#3a3e49', road2: '#373b45', rumble1: '#d8d8d8', rumble2: '#b8443f',
+             lane: '#e8e8e8', hill1: '#141d3c', hill2: '#1b2750', palm: '#0d1626', stars: 1, moon: 1, lamps: 1, head: 1, ground: '#2a2e38', car: '#2a2f3a' },
+  predawn: { sky1: '#1a2150', sky2: '#7a5f8f', fog: '#4a4470', grass1: '#1e2c28', grass2: '#22312c', road1: '#43464f', road2: '#40434c', rumble1: '#d8d8d8', rumble2: '#b8443f',
+             lane: '#e8e8e8', hill1: '#2a2b55', hill2: '#3a3866', palm: '#1a1b38', stars: 0.4, moon: 1, lamps: 1, head: 0.6, ground: '#3a3d47', car: '#3a3f4c' },
+  dawn:    { sky1: '#4f64a0', sky2: '#f3b27a', fog: '#c99a95', grass1: '#4d6b4a', grass2: '#52714f', road1: '#5d616b', road2: '#5a5e68', rumble1: '#e8e8e8', rumble2: '#c2524b',
+             lane: '#f2f2f2', hill1: '#6c6a92', hill2: '#86789a', palm: '#3b3f5c', stars: 0, moon: 0, lamps: 0, head: 0, ground: '#6a6d76', car: '#e7e2d8' },
+  morning: { sky1: '#6fb4e6', sky2: '#d9eef9', fog: '#c9dfee', grass1: '#5f8f4f', grass2: '#679a55', road1: '#6b6f78', road2: '#676b74', rumble1: '#f2f2f2', rumble2: '#c8524b',
+             lane: '#ffffff', hill1: '#7fa3b8', hill2: '#9cb9c6', palm: '#3f6a46', stars: 0, moon: 0, lamps: 0, head: 0, ground: '#a9a59b', car: '#f2efe8', sun: 1 },
+  evening: { sky1: '#4a4e7a', sky2: '#f0a86a', fog: '#b9708a', grass1: '#3e4f3a', grass2: '#43553f', road1: '#4c4f58', road2: '#494c55', rumble1: '#e0e0e0', rumble2: '#b8443f',
+             lane: '#eeeeee', hill1: '#5b4d72', hill2: '#7a5f80', palm: '#2c2a44', stars: 0.2, moon: 0, lamps: 1, head: 0, ground: '#55545e', car: '#8d8fa0' },
+  day:     { sky1: '#8cc7ec', sky2: '#eaf5fb', fog: '#d5e7f2', grass1: '#6a9a58', grass2: '#72a35f', road1: '#70747d', road2: '#6c7079', rumble1: '#f2f2f2', rumble2: '#c8524b',
+             lane: '#ffffff', hill1: '#8fb2c4', hill2: '#a9c4d0', palm: '#447049', stars: 0, moon: 0, lamps: 0, head: 0, ground: '#b9b6ad', car: '#f2efe8', sun: 1 }
+};
+
+/* =========================================================================
+   假 3D 公路（Canvas）：先算投影（近到遠），再從遠畫到近，坡道的遮擋就自然正確
+   ========================================================================= */
+var cv = document.getElementById('road'), ctx = cv.getContext('2d');
+var view = document.querySelector('.view');
+var W = 0, H = 0, DPR = 1;
+var SEG = 200, RUMBLE = 3, ROAD_W = 2000, LANES = 3, CAM_H = 1500, DRAW = 190, HY = 0.40;
+var CAM_D = 1 / Math.tan(50 * Math.PI / 180);
+var segments = [], trackLen = 0;
+var P = SKY.night, MODE = 'drive', FOG = [26, 36, 72], CACHE = {};
+
+function easeIn(a, b, p) { return a + (b - a) * p * p; }
+function easeInOut(a, b, p) { return a + (b - a) * (-Math.cos(p * Math.PI) / 2 + 0.5); }
+function lastY() { return segments.length ? segments[segments.length - 1].p2.y : 0; }
+function addSeg(curve, y) {
+  var n = segments.length;
+  segments.push({ index: n, p1: { y: lastY(), z: n * SEG }, p2: { y: y, z: (n + 1) * SEG }, curve: curve, sprites: [] });
+}
+function addRoad(enter, hold, leave, curve, height) {
+  var y0 = lastY(), y1 = y0 + height * SEG, total = enter + hold + leave, n;
+  for (n = 0; n < enter; n++) addSeg(easeIn(0, curve, n / enter), easeInOut(y0, y1, n / total));
+  for (n = 0; n < hold; n++) addSeg(curve, easeInOut(y0, y1, (enter + n) / total));
+  for (n = 0; n < leave; n++) addSeg(easeInOut(curve, 0, n / leave), easeInOut(y0, y1, (enter + hold + n) / total));
+}
+var seed = 7;
+function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+function buildTrack() {
+  addRoad(40, 60, 40, 0, 0); addRoad(60, 90, 60, 1.6, 8); addRoad(50, 80, 50, 0, -8); addRoad(60, 90, 60, -2.2, 0);
+  addRoad(50, 70, 50, 0, 12); addRoad(60, 100, 60, 1.2, -12); addRoad(40, 90, 40, 0, 0); addRoad(60, 80, 60, -1.4, 4); addRoad(40, 60, 40, 0, -4);
+  trackLen = segments.length * SEG;
+  segments.forEach(function (s, i) {
+    if (i % 9 === 0) { s.sprites.push({ k: 'lamp', off: 1.32 }); s.sprites.push({ k: 'post', off: -1.18 }); }
+    var r = rnd();
+    if (r < 0.10) s.sprites.push({ k: 'palm', off: 1.9 + rnd() * 2.6, h: 0.85 + rnd() * 0.4 });
+    else if (r < 0.18) s.sprites.push({ k: 'palm', off: -(2.0 + rnd() * 2.8), h: 0.85 + rnd() * 0.4 });
+    if (i % 420 === 210) s.sprites.push({ k: 'sign', off: 1.65 });
+  });
+}
+var stars = [], hills1 = [], hills2 = [];
+function buildSky() {
+  seed = 99;
+  for (var i = 0; i < 90; i++) stars.push({ x: rnd(), y: rnd() * 0.36, r: 0.6 + rnd() * 1.4, a: 0.35 + rnd() * 0.6 });
+  for (i = 0; i <= 40; i++) { hills1.push(0.04 + 0.05 * Math.abs(Math.sin(i * 0.9)) + rnd() * 0.03); hills2.push(0.02 + 0.03 * Math.abs(Math.sin(i * 1.7 + 1)) + rnd() * 0.02); }
+}
+function hex(c) { return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; }
+function setSky(name) { P = SKY[name] || SKY.night; FOG = hex(P.fog); CACHE = {}; if (window.G) G.skyName = name; }
+function mix(c, f) {
+  var q = Math.round(f * 20), k = c + q; if (CACHE[k]) return CACHE[k];
+  var a = hex(c);
+  return (CACHE[k] = 'rgb(' + [0, 1, 2].map(function (i) { return Math.round(a[i] + (FOG[i] - a[i]) * q / 20); }).join(',') + ')');
+}
+function resize() {
+  var r = view.getBoundingClientRect();
+  DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+  cv.width = Math.max(1, Math.round(r.width * DPR)); cv.height = Math.max(1, Math.round(r.height * DPR));
+  W = cv.width; H = cv.height;
+}
+function project(p, camX, camY, camZ) {
+  var cz = p.z - camZ, s = CAM_D / cz;
+  return { x: W / 2 - s * camX * W / 2, y: H * HY - s * (p.y - camY) * H / 2, w: s * ROAD_W * W / 2, s: s, z: cz };
+}
+function poly(x1, y1, x2, y2, x3, y3, x4, y4, c) {
+  ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.lineTo(x4, y4); ctx.closePath(); ctx.fill();
+}
+
+var G = { pos: 0, speed: 0, playerX: 0.52, drift: 0, skyX: 0, wheel: 0, t: 0, VA: 50, lessMotion: false, ffMul: 1, stop: false, wind: 0, heart: 0, rumble: 0,
+  clock: 180, clockTo: null, fastVA: false, forceDrift: false, cool: 0,
+  exit: null, arrive: 1, lid: 0, lidTo: 0, lead: 0, skyName: 'night', closing: 0, extra: null };   // exit：開往休息站的出口；arrive：開進休息站的進度；lid：睡覺閉眼；lead：前車多拉開的距離
+
+function drawSkyAndHills() {
+  var g = ctx.createLinearGradient(0, 0, 0, H * HY);
+  g.addColorStop(0, P.sky1); g.addColorStop(1, P.sky2);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  if (P.stars) {
+    for (var i = 0; i < stars.length; i++) {
+      var s = stars[i]; ctx.globalAlpha = s.a * P.stars; ctx.fillStyle = '#fff';
+      ctx.fillRect(((s.x * W - G.skyX * 0.15 * W) % W + W) % W, s.y * H, s.r * DPR, s.r * DPR);
+    }
+    ctx.globalAlpha = 1;
+  }
+  var mr = Math.min(W, H) * 0.045, mx = ((0.78 * W - G.skyX * 0.2 * W) % (W * 1.4) + W * 1.4) % (W * 1.4) - W * 0.2;
+  if (P.moon) {
+    ctx.fillStyle = '#f6efc8'; ctx.beginPath(); ctx.arc(mx, H * 0.11, mr, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = P.sky1; ctx.beginPath(); ctx.arc(mx + mr * 0.45, H * 0.11 - mr * 0.2, mr * 0.95, 0, Math.PI * 2); ctx.fill();
+  }
+  if (P.sun) {
+    var sx = W * 0.8, sy = H * 0.14, sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, mr * 3);
+    sg.addColorStop(0, 'rgba(255,248,214,1)'); sg.addColorStop(0.35, 'rgba(255,236,170,0.9)'); sg.addColorStop(1, 'rgba(255,236,170,0)');
+    ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(sx, sy, mr * 3, 0, Math.PI * 2); ctx.fill();
+  }
+  [[hills1, P.hill1, 0.35], [hills2, P.hill2, 0.6]].forEach(function (L) {
+    var arr = L[0], step = W / 10, span = step * arr.length, off = ((G.skyX * L[2] * W) % span + span) % span;
+    ctx.fillStyle = L[1]; ctx.strokeStyle = 'rgba(10,13,22,.6)'; ctx.lineWidth = 2 * DPR;
+    ctx.beginPath(); ctx.moveTo(-step, H * HY + 2);
+    for (var k = -1; k <= 12; k++) {
+      var idx = ((k + Math.floor(off / step)) % arr.length + arr.length) % arr.length;
+      ctx.lineTo(k * step - (off % step), H * HY - arr[idx] * H);
+    }
+    ctx.lineTo(W + step, H * HY + 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+  });
+}
+
+// 前面的車：一般只有一台（中間車道）；塞車時三個車道都排滿
+function carsNow() {
+  if (MODE === 'jam') return [[1350, -0.62, 0], [1500, 0, 1], [1300, 0.62, 2], [2500, -0.62, 3], [2750, 0, 0], [2450, 0.62, 1], [3700, 0, 2], [3900, -0.62, 3], [3600, 0.62, 0]];
+  // G.lead：我們慢下來時，前車會越開越遠；G.closing：出車禍前，前車急煞、越來越近
+  return [[(3000 + 700 * Math.sin(G.t / 6) + G.lead) * (1 - 0.9 * G.closing), -0.05, -1]];
+}
+function rampGap(rel) { return rel <= 14 ? 0 : Math.min(3, (rel - 14) * (rel - 14) * 0.008); }   // 出口車道離開主線的距離（路寬的幾倍）
+function lerpP(A, B, t) { return { x: A.x + (B.x - A.x) * t, y: A.y + (B.y - A.y) * t, w: A.w + (B.w - A.w) * t, s: A.s + (B.s - A.s) * t }; }
+
+function renderRoad() {
+  var i, base = segments[Math.floor(G.pos / SEG) % segments.length], pct = (G.pos % SEG) / SEG;
+  var camY = CAM_H + base.p1.y + (base.p2.y - base.p1.y) * pct;
+  var dx = -(base.curve * pct), x = 0, list = [], camX = G.playerX * ROAD_W;
+  for (var n = 0; n < DRAW; n++) {
+    var seg = segments[(base.index + n) % segments.length];
+    var looped = seg.index < base.index ? trackLen : 0;
+    var a = project(seg.p1, camX - x, camY, G.pos - looped);
+    var b = project(seg.p2, camX - x - dx, camY, G.pos - looped);
+    x += dx; dx += seg.curve;
+    if (a.z <= CAM_D * SEG * 0.5) continue;
+    list.push({ seg: seg, a: a, b: b, n: n, fog: Math.min(1, Math.pow(n / DRAW, 1.6) * 1.05) });
+  }
+  // 前車：算出它落在第幾段、段裡的哪個位置，在這一段的前後兩端之間內插（不內插的話，車子會一格一格跳）
+  var cars = carsNow(), carAt = {}, into = pct * SEG;
+  cars.forEach(function (c) { var u = (c[0] + into) / SEG, k = Math.floor(u); (carAt[k] = carAt[k] || []).push([c, u - k]); });
+  var X = G.exit, NS = segments.length;
+  for (i = list.length - 1; i >= 0; i--) {
+    var L = list[i], A = L.a, B = L.b, f = L.fog, alt = Math.floor(L.seg.index / RUMBLE) % 2;
+    var ramp = X ? (L.seg.index - X.start + NS) % NS : -1, onRamp = X && ramp < X.len;
+    if (B.y < A.y) {
+      ctx.fillStyle = mix(alt ? P.grass1 : P.grass2, f); ctx.fillRect(0, B.y, W, A.y - B.y + 1);
+      var r1 = A.w * 0.08, r2 = B.w * 0.08;
+      poly(A.x - A.w - r1, A.y, A.x - A.w, A.y, B.x - B.w, B.y, B.x - B.w - r2, B.y, mix(alt ? P.rumble1 : P.rumble2, f));
+      poly(A.x + A.w + r1, A.y, A.x + A.w, A.y, B.x + B.w, B.y, B.x + B.w + r2, B.y, mix(alt ? P.rumble1 : P.rumble2, f));
+      poly(A.x - A.w, A.y, A.x + A.w, A.y, B.x + B.w, B.y, B.x - B.w, B.y, mix(alt ? P.road1 : P.road2, f));
+      var e1 = A.w * 0.035, e2 = B.w * 0.035;
+      var ga = 0;
+      if (onRamp) {   // 往休息站的出口車道：先從右邊長出來，再往右分開（中間是草地）
+        var wa = 0.62 * Math.min(1, ramp / 10), wb = 0.62 * Math.min(1, (ramp + 1) / 10);
+        ga = rampGap(ramp) * X.a; var gb = rampGap(ramp + 1) * X.a;
+        var ia = A.x + A.w * (1 + ga), ib = B.x + B.w * (1 + gb), ax = ia + A.w * wa, bx = ib + B.w * wb;
+        ctx.globalAlpha = X.a;
+        poly(ax, A.y, ax + r1, A.y, bx + r2, B.y, bx, B.y, mix(alt ? P.rumble1 : P.rumble2, f));
+        if (ga > 0.02) poly(ia - r1, A.y, ia, A.y, ib, B.y, ib - r2, B.y, mix(alt ? P.rumble1 : P.rumble2, f));
+        poly(ia, A.y, ax, A.y, bx, B.y, ib, B.y, mix(alt ? P.road1 : P.road2, f));
+        if (wa > 0.12) poly(ax - A.w * 0.07, A.y, ax - A.w * 0.07 - e1, A.y, bx - B.w * 0.07 - e2, B.y, bx - B.w * 0.07, B.y, mix(P.lane, f));
+        if (ga > 0.02) poly(ia + A.w * 0.07, A.y, ia + A.w * 0.07 + e1, A.y, ib + B.w * 0.07 + e2, B.y, ib + B.w * 0.07, B.y, mix(P.lane, f));
+        ctx.globalAlpha = 1;
+      }
+      poly(A.x - A.w * 0.93, A.y, A.x - A.w * 0.93 + e1, A.y, B.x - B.w * 0.93 + e2, B.y, B.x - B.w * 0.93, B.y, mix(P.lane, f));
+      if (!onRamp || alt || ga > 0.1) poly(A.x + A.w * 0.93, A.y, A.x + A.w * 0.93 - e1, A.y, B.x + B.w * 0.93 - e2, B.y, B.x + B.w * 0.93, B.y, mix(P.lane, f));
+      if (alt) for (var l = 1; l < LANES; l++) {
+        var la = A.x - A.w * 0.93 + (A.w * 1.86) * l / LANES, lb = B.x - B.w * 0.93 + (B.w * 1.86) * l / LANES;
+        poly(la - e1 / 2, A.y, la + e1 / 2, A.y, lb + e2 / 2, B.y, lb - e2 / 2, B.y, mix(P.lane, f));
+      }
+    }
+    if (carAt[L.n]) carAt[L.n].forEach(function (e) { drawCar(lerpP(A, B, e[1]), f, e[0][1], e[0][2]); });
+    // 出口車道那幾段：右邊的路燈、樹往外移，站在出口車道外面
+    var push = onRamp ? 0.62 * Math.min(1, ramp / 10) * X.a + ga : 0;
+    for (var j = 0; j < L.seg.sprites.length; j++) {
+      var sp = L.seg.sprites[j];
+      drawSprite(push && sp.off > 0 ? { k: sp.k, off: sp.off + push, h: sp.h } : sp, A, f);
+    }
+    if (X && L.seg.index === X.signIdx) drawSprite(X.sign, A, f);
+    if (G.extra && L.seg.index === G.extra.idx) drawSprite(G.extra.sp, A, f);   // 測速照相機
+  }
+  if (P.head) {
+    ctx.globalCompositeOperation = 'lighter';
+    var hg = ctx.createRadialGradient(W * 0.5, H * 0.95, 0, W * 0.5, H * 0.95, H * 0.62);
+    hg.addColorStop(0, 'rgba(255,236,190,' + (0.2 * P.head) + ')'); hg.addColorStop(1, 'rgba(255,236,190,0)');
+    ctx.fillStyle = hg; ctx.fillRect(0, H * HY, W, H);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+}
+
+function drawSprite(sp, A, f) {
+  var px = A.s * W / 2, x = A.x + sp.off * A.w, y = A.y;
+  if (px * 3000 < 1.5) return;
+  ctx.globalAlpha = (1 - f * 0.85) * (sp.a == null ? 1 : sp.a);
+  if (sp.k === 'lamp') {
+    var h = 3600 * px, armW = 700 * px, side = sp.off > 0 ? -1 : 1;
+    ctx.strokeStyle = P.lamps ? '#7d8494' : '#8c919c'; ctx.lineWidth = Math.max(1, 70 * px);
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - h); ctx.lineTo(x + side * armW, y - h - 120 * px); ctx.stroke();
+    if (P.lamps) {
+      ctx.globalCompositeOperation = 'lighter';
+      var gl = ctx.createRadialGradient(x + side * armW, y - h, 0, x + side * armW, y - h, 900 * px);
+      gl.addColorStop(0, 'rgba(255,214,140,0.95)'); gl.addColorStop(0.25, 'rgba(255,190,110,0.35)'); gl.addColorStop(1, 'rgba(255,190,110,0)');
+      ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(x + side * armW, y - h, 900 * px, 0, Math.PI * 2); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  } else if (sp.k === 'post') {
+    ctx.fillStyle = '#c9ccd3'; ctx.fillRect(x - 40 * px, y - 500 * px, 80 * px, 500 * px);
+    ctx.fillStyle = '#ffb648'; ctx.fillRect(x - 40 * px, y - 500 * px, 80 * px, 90 * px);
+  } else if (sp.k === 'palm') {
+    palm(x, y, 5200 * px * sp.h, px, sp.h);
+  } else if (sp.k === 'sign') {
+    var sw = 2600 * px, sh = 1300 * px, top = y - 3200 * px;
+    ctx.fillStyle = '#8a8f99'; ctx.fillRect(x - sw * 0.35, top + sh, 70 * px, 3200 * px - sh); ctx.fillRect(x + sw * 0.35, top + sh, 70 * px, 3200 * px - sh);
+    ctx.fillStyle = '#1f7a4a'; ctx.strokeStyle = '#f2f2f2'; ctx.lineWidth = Math.max(1, 50 * px);
+    ctx.beginPath(); ctx.rect(x - sw / 2, top, sw, sh); ctx.fill(); ctx.stroke();
+    if (sh > 18) {
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 ' + Math.round(sh * 0.34) + 'px PingFang TC, Microsoft JhengHei, sans-serif';
+      ctx.fillText(sp.t1 || '休息站 2 km', x, top + sh * 0.36);
+      ctx.font = '700 ' + Math.round(sh * 0.22) + 'px Arial, sans-serif';
+      ctx.fillText(sp.t2 || 'Rest Area', x, top + sh * 0.74);
+    }
+  } else if (sp.k === 'cam') {   // 測速照相機：路邊的桿子＋白色機箱
+    var cy = y - 3300 * px;
+    ctx.fillStyle = '#8a8f99'; ctx.fillRect(x - 40 * px, cy, 80 * px, 3300 * px);
+    ctx.fillStyle = '#f2f2f2'; ctx.strokeStyle = '#2b2b2b'; ctx.lineWidth = Math.max(1, 45 * px);
+    ctx.beginPath(); ctx.rect(x - 520 * px, cy - 560 * px, 1040 * px, 600 * px); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#1c2236'; ctx.beginPath(); ctx.arc(x - 250 * px, cy - 260 * px, 170 * px, 0, Math.PI * 2); ctx.fill();
+    if (600 * px > 16) { ctx.fillStyle = '#c8344c'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '900 ' + Math.round(260 * px) + 'px PingFang TC, Microsoft JhengHei, sans-serif'; ctx.fillText('測速', x + 200 * px, cy - 260 * px); }
+  }
+  ctx.globalAlpha = 1;
+}
+function palm(x, y, ph, px, hs) {   // 檳榔樹：細長的樹幹、頂端一叢羽狀葉
+  ctx.strokeStyle = P.palm; ctx.lineWidth = Math.max(1, 90 * px); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 120 * px, y - ph * 0.5, x + 60 * px, y - ph); ctx.stroke();
+  ctx.lineWidth = Math.max(1, 70 * px);
+  var cx = x + 60 * px, cy = y - ph, fl = 1300 * px * hs;
+  for (var k = 0; k < 7; k++) {
+    var ang = -Math.PI / 2 + (k - 3) * 0.42;
+    ctx.beginPath(); ctx.moveTo(cx, cy);
+    ctx.quadraticCurveTo(cx + Math.cos(ang) * fl * 0.6, cy + Math.sin(ang) * fl * 0.6 - fl * 0.25, cx + Math.cos(ang) * fl, cy + Math.sin(ang) * fl + fl * 0.35);
+    ctx.stroke();
+  }
+}
+var CAR_COLORS = ['#f2efe8', '#9db7d4', '#e9c46a', '#cfd6cf'];
+function drawCar(A, f, off, ci) {
+  var px = A.s * W / 2, x = A.x + off * A.w * 0.93, y = A.y, cw = 950 * px, ch = 1350 * px;
+  var brake = MODE === 'jam' ? 0.6 + 0.4 * Math.max(0, Math.sin(G.t / 1.3)) : (P.lamps ? 0.95 : 0.55);
+  ctx.globalAlpha = 1 - f * 0.7;
+  ctx.fillStyle = ci >= 0 && !P.lamps ? CAR_COLORS[ci] : P.car; ctx.strokeStyle = '#11141b'; ctx.lineWidth = Math.max(1, 40 * px);
+  ctx.beginPath(); ctx.rect(x - cw / 2, y - ch, cw, ch * 0.92); ctx.fill(); ctx.stroke();
+  ctx.lineWidth = Math.max(1, 25 * px); ctx.beginPath(); ctx.moveTo(x, y - ch * 0.95); ctx.lineTo(x, y - ch * 0.14); ctx.stroke();
+  ctx.fillStyle = '#2b2b2b'; ctx.fillRect(x - cw / 2, y - ch * 0.12, cw, ch * 0.06);
+  ctx.globalCompositeOperation = 'lighter';
+  [x - cw * 0.38, x + cw * 0.38].forEach(function (tx) {
+    var tg = ctx.createRadialGradient(tx, y - ch * 0.22, 0, tx, y - ch * 0.22, 260 * px);
+    tg.addColorStop(0, 'rgba(255,60,50,' + brake + ')'); tg.addColorStop(1, 'rgba(255,40,40,0)');
+    ctx.fillStyle = tg; ctx.beginPath(); ctx.arc(tx, y - ch * 0.22, 260 * px, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+}
+
+/* ---------- 停下來的地方：休息站、卸貨區、家門口、公司 ---------- */
+function lot(color, lines) {   // 從駕駛座往前看的地面，白線往遠方收
+  ctx.fillStyle = color; ctx.fillRect(0, H * HY, W, H);
+  if (lines) lotLines();
+}
+function lotLines() {
+  var y0 = H * (HY + 0.07), y1 = H * 0.8;
+  ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 4 * DPR;
+  ctx.beginPath(); ctx.moveTo(0, y0); ctx.lineTo(W, y0); ctx.stroke();
+  [-3, -2, -1, 1, 2, 3].forEach(function (k) { ctx.beginPath(); ctx.moveTo(W / 2 + k * W * 0.13, y0); ctx.lineTo(W / 2 + k * W * 0.46, y1); ctx.stroke(); });
+}
+function box(x, y, w, h, fill, lw) {
+  ctx.fillStyle = fill; ctx.strokeStyle = '#2b2b2b'; ctx.lineWidth = (lw || 4) * DPR;
+  ctx.beginPath(); ctx.rect(x, y, w, h); ctx.fill(); ctx.stroke();
+}
+function label(t, x, y, size, color, weight) {
+  ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = (weight || 900) + ' ' + Math.round(size) + 'px PingFang TC, Microsoft JhengHei, Arial, sans-serif'; ctx.fillText(t, x, y);
+}
+function parkedTruck(x, base, w) {  // 停在旁邊的貨車（正面）
+  var h = w * 0.95;
+  box(x - w / 2, base - h, w, h * 0.62, '#9db7d4');
+  box(x - w * 0.42, base - h * 0.4, w * 0.84, h * 0.34, '#ffc27a');
+  box(x - w * 0.34, base - h * 0.36, w * 0.68, h * 0.14, '#cfe5f5', 3);
+  ctx.fillStyle = '#2b2b2b'; ctx.fillRect(x - w * 0.42, base - h * 0.08, w * 0.14, h * 0.1); ctx.fillRect(x + w * 0.28, base - h * 0.08, w * 0.14, h * 0.1);
+}
+function renderPlace() {
+  var gy = H * (HY + 0.02), u = Math.min(W, H);
+  if (MODE === 'rest') {
+    lot(P.ground, false);
+    // 剛開進休息站：整個場景從遠處慢慢靠近，最後停好（G.arrive 0 → 1）
+    var k = 0.4 + 0.6 * (1 - Math.pow(1 - G.arrive, 3));
+    ctx.save(); ctx.translate(W / 2, gy); ctx.scale(k, k); ctx.translate(-W / 2, -gy);
+    lotLines();
+    palm(W * 0.06, gy, H * 0.3, H / 6000, 1); palm(W * 0.93, gy, H * 0.27, H / 6000, 0.9);
+    var bw = W * 0.62, bh = H * 0.2, bx = W / 2 - bw / 2, by = gy - bh;
+    box(bx, by, bw, bh, '#efe3cf'); box(bx - bw * 0.03, by - bh * 0.14, bw * 1.06, bh * 0.16, '#c9523f');
+    for (var i = 0; i < 4; i++) box(bx + bw * (0.06 + i * 0.235), by + bh * 0.28, bw * 0.18, bh * 0.42, '#ffe9a8', 3);
+    label('休息站 Rest Area', W / 2, by - bh * 0.06, bh * 0.1, '#fff');
+    parkedTruck(W * 0.16, H * 0.68, u * 0.2);
+    ctx.restore();
+  } else if (MODE === 'dock') {
+    lot(P.ground, false);
+    var ww = W * 0.9, wh = H * 0.27, wx = W / 2 - ww / 2, wy = gy - wh;
+    box(wx, wy, ww, wh, '#a9bccd'); box(wx, wy - wh * 0.08, ww, wh * 0.1, '#7f93a7');
+    for (var d = 0; d < 3; d++) {
+      var dx0 = wx + ww * (0.07 + d * 0.31), dw = ww * 0.24;
+      box(dx0, wy + wh * 0.28, dw, wh * 0.72, d === 1 ? '#3a3330' : '#d3dbe3');
+      if (d === 1) { box(dx0 + dw * 0.12, wy + wh * 0.66, dw * 0.3, wh * 0.34, '#c9935f', 3); box(dx0 + dw * 0.5, wy + wh * 0.74, dw * 0.3, wh * 0.26, '#d9a46c', 3); }
+      else { ctx.strokeStyle = 'rgba(43,43,43,.35)'; ctx.lineWidth = 2 * DPR; for (var k = 1; k < 7; k++) { ctx.beginPath(); ctx.moveTo(dx0, wy + wh * (0.28 + k * 0.1)); ctx.lineTo(dx0 + dw, wy + wh * (0.28 + k * 0.1)); ctx.stroke(); } }
+    }
+    box(W / 2 - ww * 0.16, wy + wh * 0.04, ww * 0.32, wh * 0.18, '#2e4a7a');
+    label('卸貨區 Loading Dock', W / 2, wy + wh * 0.13, wh * 0.09, '#fff');
+    box(0, gy, W, H * 0.03, '#8f8b82', 3);
+  } else if (MODE === 'home') {
+    lot(P.ground, false);
+    ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 5 * DPR; ctx.setLineDash([18 * DPR, 18 * DPR]);
+    ctx.beginPath(); ctx.moveTo(0, H * 0.6); ctx.lineTo(W, H * 0.6); ctx.stroke(); ctx.setLineDash([]);
+    var hw = W * 0.3, colors = ['#e9d8c2', '#d9c7d9', '#cfe0d0'];
+    for (var h = 0; h < 3; h++) {
+      var hx = W * 0.05 + h * hw, hh = H * (0.3 + (h === 1 ? 0.05 : 0)), hy = gy - hh;
+      box(hx, hy, hw, hh, colors[h]);
+      for (var f = 0; f < 2; f++) box(hx + hw * 0.18, hy + hh * (0.12 + f * 0.3), hw * 0.26, hh * 0.18, '#ffd978', 3), box(hx + hw * 0.56, hy + hh * (0.12 + f * 0.3), hw * 0.26, hh * 0.18, '#ffd978', 3);
+      box(hx + hw * 0.2, hy + hh * 0.72, hw * 0.6, hh * 0.28, h === 1 ? '#ffe9a8' : '#9aa1ad', 3);
+    }
+    ctx.strokeStyle = '#4a4e5c'; ctx.lineWidth = 6 * DPR; ctx.beginPath(); ctx.moveTo(W * 0.95, gy + H * 0.05); ctx.lineTo(W * 0.95, gy - H * 0.3); ctx.stroke();
+    var lg = ctx.createRadialGradient(W * 0.93, gy - H * 0.3, 0, W * 0.93, gy - H * 0.3, u * 0.12);
+    lg.addColorStop(0, 'rgba(255,214,140,.95)'); lg.addColorStop(1, 'rgba(255,214,140,0)'); ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(W * 0.93, gy - H * 0.3, u * 0.12, 0, Math.PI * 2); ctx.fill();
+  } else if (MODE === 'hospital') {   // 病房：躺在病床上往前看（牆、窗、點滴架、床尾）
+    ctx.fillStyle = '#e3ebe8'; ctx.fillRect(0, 0, W, H);
+    var wx = W * 0.16, wy = H * 0.1, wW = W * 0.42, wH = H * 0.36;
+    var skyG = ctx.createLinearGradient(0, wy, 0, wy + wH); skyG.addColorStop(0, P.sky1); skyG.addColorStop(1, P.sky2);
+    ctx.fillStyle = skyG; ctx.fillRect(wx, wy, wW, wH);
+    ctx.fillStyle = P.hill2; ctx.beginPath(); ctx.moveTo(wx, wy + wH); ctx.lineTo(wx, wy + wH * 0.72);
+    ctx.quadraticCurveTo(wx + wW * 0.3, wy + wH * 0.5, wx + wW * 0.55, wy + wH * 0.74); ctx.quadraticCurveTo(wx + wW * 0.8, wy + wH * 0.6, wx + wW, wy + wH * 0.7); ctx.lineTo(wx + wW, wy + wH); ctx.fill();
+    ctx.strokeStyle = '#2b2b2b'; ctx.lineWidth = 6 * DPR; ctx.strokeRect(wx, wy, wW, wH);
+    ctx.lineWidth = 4 * DPR; ctx.beginPath(); ctx.moveTo(wx + wW / 2, wy); ctx.lineTo(wx + wW / 2, wy + wH); ctx.stroke();
+    box(wx + wW + W * 0.015, H * 0.05, W * 0.11, H * 0.5, '#bcd7d0');
+    ctx.strokeStyle = 'rgba(43,43,43,.35)'; ctx.lineWidth = 3 * DPR;
+    for (var cf = 1; cf < 4; cf++) { ctx.beginPath(); ctx.moveTo(wx + wW + W * (0.015 + cf * 0.0275), H * 0.07); ctx.lineTo(wx + wW + W * (0.015 + cf * 0.0275), H * 0.53); ctx.stroke(); }
+    var sw0 = W * 0.2; box(W * 0.73, H * 0.08, sw0, H * 0.07, '#2e4a7a', 3); label('病房 Ward', W * 0.73 + sw0 / 2, H * 0.115, Math.min(H * 0.035, sw0 / 6.5), '#fff');
+    ctx.strokeStyle = '#7d8494'; ctx.lineWidth = 7 * DPR; ctx.beginPath(); ctx.moveTo(W * 0.86, H * 0.22); ctx.lineTo(W * 0.86, H * 0.7); ctx.stroke();
+    box(W * 0.83, H * 0.22, W * 0.06, H * 0.12, '#e8f4fb', 3);
+    ctx.strokeStyle = '#7fa3d6'; ctx.lineWidth = 3 * DPR; ctx.beginPath(); ctx.moveTo(W * 0.86, H * 0.34); ctx.quadraticCurveTo(W * 0.8, H * 0.55, W * 0.7, H * 0.66); ctx.stroke();
+    box(W * 0.04, H * 0.6, W * 0.92, H * 0.06, '#cfd6dd');
+    box(-10, H * 0.66, W + 20, H * 0.4, '#9cc3e6');
+    ctx.strokeStyle = 'rgba(43,43,43,.25)'; ctx.lineWidth = 4 * DPR;
+    ctx.beginPath(); ctx.moveTo(W * 0.1, H * 0.78); ctx.quadraticCurveTo(W * 0.5, H * 0.72, W * 0.9, H * 0.8); ctx.stroke();
+  } else if (MODE === 'office') {
+    lot(P.ground, true);
+    var ow = W * 0.7, oh = H * 0.24, ox = W / 2 - ow / 2, oy = gy - oh;
+    box(ox, oy, ow, oh, '#f1ead9');
+    for (var r = 0; r < 2; r++) for (var c = 0; c < 5; c++) box(ox + ow * (0.05 + c * 0.19), oy + oh * (0.32 + r * 0.32), ow * 0.13, oh * 0.2, '#cfe5f5', 3);
+    box(W / 2 - ow * 0.25, oy - oh * 0.1, ow * 0.5, oh * 0.24, '#2e4a7a');
+    label('貨運公司 Trucking Co.', W / 2, oy + oh * 0.02, oh * 0.11, '#fff');
+    parkedTruck(W * 0.15, H * 0.68, u * 0.2); parkedTruck(W * 0.85, H * 0.68, u * 0.2);
+  }
+}
+
+function drawCab() {
+  var k = DPR;
+  ctx.fillStyle = '#2c313c'; ctx.strokeStyle = '#11141b'; ctx.lineWidth = 4 * k;
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(W, 0); ctx.lineTo(W, H * 0.06); ctx.quadraticCurveTo(W / 2, H * 0.095, 0, H * 0.06); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(W * 0.075, 0); ctx.lineTo(W * 0.03, H * 0.8); ctx.lineTo(0, H * 0.8); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(W, 0); ctx.lineTo(W * 0.925, 0); ctx.lineTo(W * 0.97, H * 0.8); ctx.lineTo(W, H * 0.8); ctx.closePath(); ctx.fill(); ctx.stroke();
+  var mw = Math.min(W * 0.2, 180 * k), mh = mw * 0.32;
+  ctx.fillStyle = '#3b4150'; ctx.beginPath(); ctx.rect(W / 2 - mw / 2, H * 0.075, mw, mh); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#1c2236'; ctx.fillRect(W / 2 - mw / 2 + 5 * k, H * 0.075 + 5 * k, mw - 10 * k, mh - 10 * k);
+}
+
+function render() {
+  drawSkyAndHills();
+  if (MODE === 'drive' || MODE === 'jam') renderRoad(); else renderPlace();
+  if (G.wind > 0) {
+    ctx.strokeStyle = 'rgba(220,235,255,' + Math.min(0.55, G.wind * 0.5) + ')'; ctx.lineWidth = 3 * DPR; ctx.lineCap = 'round';
+    for (var i = 0; i < 9; i++) {
+      var yy = H * (0.12 + i * 0.07), xs = ((G.t * 900 * (1 + i % 3) + i * 260) % (W * 1.6)) - W * 0.3;
+      ctx.beginPath(); ctx.moveTo(W - xs, yy); ctx.quadraticCurveTo(W - xs - 60 * DPR, yy - 10 * DPR, W - xs - 160 * DPR, yy + 4 * DPR); ctx.stroke();
+    }
+  }
+  if (MODE !== 'hospital') drawCab();
+}
+
+/* =========================================================================
+   畫面效果：精神越低越暗、眨眼、偏離車道
+   ========================================================================= */
+function $(id) { return document.getElementById(id); }
+var dimEl = $('dim'), warmEl = $('warm'), frostEl = $('frost'), lidT = $('lidT'), lidB = $('lidB'), shakeEl = $('shake'), ffEl = $('ff'), blackEl = $('black'), blackTxt = $('blackTxt'), flashEl = $('flash');
+var bubEl = $('bubble'), bubIco = $('bubIco'), bubTxt = $('bubTxt'), splashEl = $('splash');
+var blink = { next: 6, phase: 0, t: 0, dur: 0.3, hold: 0.15, amt: 0 };
+function sleepiness() { return Math.max(0, Math.min(1, (60 - G.VA) / 50)); }
+function jolt() {
+  G.rumble = 0.7; G.drift = 0; G.playerX = 0.52; G.forceDrift = false; G.cool = 20;
+  flashEl.classList.remove('go'); void flashEl.offsetWidth; flashEl.classList.add('go');
+  blink.amt = 0; blink.phase = 0; blink.next = 3;
+}
+function updateEffects(dt) {
+  var s = MODE === 'hospital' ? 0 : sleepiness(), driving = (MODE === 'drive' || MODE === 'jam') && !G.stop;   // 病房裡不演想睡
+  dimEl.style.opacity = (s * 0.42).toFixed(3);
+  if (G.VA < 56 && MODE !== 'hospital') {
+    if (blink.phase === 0) { blink.next -= dt; if (blink.next <= 0) { blink.phase = 1; blink.t = 0; blink.dur = 0.22 + s * 0.45; blink.hold = 0.08 + s * 0.9; } }
+    else {
+      blink.t += dt;
+      if (blink.phase === 1) { blink.amt = Math.min(1, blink.t / blink.dur) * (0.55 + s * 0.45); if (blink.t >= blink.dur) { blink.phase = 2; blink.t = 0; } }
+      else if (blink.phase === 2) { if (blink.t >= blink.hold) { blink.phase = 3; blink.t = 0; } }
+      else { blink.amt = Math.max(0, blink.amt - dt / 0.18); if (blink.amt <= 0) { blink.phase = 0; blink.next = 7.5 - s * 5 + Math.random() * 2; } }
+    }
+  } else { blink.amt = Math.max(0, blink.amt - dt / 0.2); blink.phase = 0; }
+  G.lid += (G.lidTo - G.lid) * Math.min(1, dt * 3.2);
+  var lh = (Math.max(blink.amt, G.lid) * 52).toFixed(1) + '%'; lidT.style.height = lh; lidB.style.height = lh;
+  // 偏離車道：開車時精神低於 25 才會（和「差點打瞌睡」的門檻一樣）；轉場時可強制演出一次
+  G.cool = Math.max(0, G.cool - dt);
+  if (G.exit) { G.drift = 0; G.playerX = 0.52 + 0.79 * easeInOut(0, 1, G.exit.p) + rampGap(G.exit.r || 0) * G.exit.a; }   // 換到出口車道（不是偏離車道）
+  else if (driving && !G.lessMotion && (G.forceDrift || (G.VA < GAME.drowsy && G.cool <= 0))) {
+    G.drift += dt * (G.forceDrift ? 0.32 : 0.05 + s * 0.11);
+    G.playerX = 0.52 + G.drift;
+    if (G.playerX > 0.97) jolt();
+  } else if (G.forceDrift && G.lessMotion) { G.forceDrift = false; G.cool = 20; flashEl.classList.remove('go'); void flashEl.offsetWidth; flashEl.classList.add('go'); }
+  else { G.drift = Math.max(0, G.drift - dt * 0.2); G.playerX = 0.52 + G.drift; }
+  if (G.rumble > 0) { G.rumble -= dt; shakeEl.classList.add('rumble'); } else shakeEl.classList.remove('rumble');
+  G.heart = Math.max(0, G.heart - dt);
+  var beat = G.heart > 0 ? 0.55 + 0.45 * Math.abs(Math.sin(G.t * 7.5)) : 0.18;
+  $('lampHeart').setAttribute('opacity', beat.toFixed(2));
+  warmEl.style.opacity = G.heart > 0 ? (Math.min(1, G.heart / 2) * (0.45 + 0.25 * Math.abs(Math.sin(G.t * 7.5)))).toFixed(2) : '0';
+  G.wind = Math.max(0, G.wind - dt * 0.25);
+}
+
+/* ---------- 儀表板 ---------- */
+var D = { needle: $('needle'), aNum: $('aNum'), clk: $('clk'), tBuf: $('tBuf'), mBar: $('mBar'), bNum: $('bNum'), wheel: $('wheel'), toilet: $('lampToilet'), turn: $('lampTurn') };
+$('qIco').setAttribute('href', ICONS.quid); D.toilet.setAttribute('href', ICONS.toilet);
+function hhmm(m) { m = Math.round(m); return ('0' + Math.floor(m / 60) % 24).slice(-2) + ':' + ('0' + m % 60).slice(-2); }
+function updateDash() {
+  D.needle.setAttribute('transform', 'rotate(' + (-120 + G.VA / 100 * 240).toFixed(1) + ' 185 178)');
+  D.aNum.textContent = Math.round(G.VA);
+  D.aNum.setAttribute('fill', G.VA < 25 ? '#d64545' : '#2b2b2b');
+  D.clk.textContent = hhmm(G.clock);
+  D.tBuf.textContent = bufText(S.buffer);
+  D.mBar.setAttribute('width', (136 * S.mouth / 100).toFixed(1));
+  D.bNum.textContent = S.betel + ' 顆';
+  D.wheel.setAttribute('transform', 'rotate(' + G.wheel.toFixed(1) + ' 500 372)');
+  D.toilet.setAttribute('opacity', S.toiletLamp ? (0.55 + 0.45 * Math.abs(Math.sin(G.t * 4))).toFixed(2) : '0.18');
+  D.turn.setAttribute('opacity', G.exit ? (Math.floor(G.t * 3) % 2 ? '1' : '0.25') : '0.15');   // 右轉方向燈
+}
+
+/* ---------- 主迴圈 ---------- */
+var last = 0;
+function frame(ts) {
+  var dt = Math.min(0.05, (ts - last) / 1000 || 0.016); last = ts;
+  G.t += dt;
+  var base = MODE === 'jam' ? 650 * (0.45 + 0.55 * Math.max(0, Math.sin(G.t / 1.3 + 1))) : 2600;
+  var moving = (MODE === 'drive' || MODE === 'jam') && !G.stop;
+  var target = moving ? base * (G.lessMotion ? 0.35 : 1) * G.ffMul : 0;
+  G.speed += (target - G.speed) * Math.min(1, dt * (moving ? 1.8 : 1.4));
+  G.pos = (G.pos + G.speed * dt) % trackLen;
+  var seg = segments[Math.floor(G.pos / SEG) % segments.length];
+  G.skyX += seg.curve * G.speed * dt * 0.00004;
+  if (G.exit) {   // 過了出口匝道的起點，就慢慢換到出口車道
+    var NS = segments.length, r = (G.pos / SEG - G.exit.start + NS) % NS;
+    G.exit.r = r > NS / 2 ? 0 : r;
+    G.exit.p = Math.min(1, G.exit.r / 12);
+    G.exit.a = G.exit.sign.a = Math.min(1, (G.t - G.exit.t0) / 0.6);   // 牌子和出口車道在遠處淡入，不會突然冒出來
+  }
+  if (MODE === 'drive') G.lead = Math.max(0, Math.min(40000, G.lead + ((G.stop || G.exit ? 2600 : G.speed) - G.speed) * dt));
+  if (G.arrive < 1) G.arrive = Math.min(1, G.arrive + dt / 1.6);
+  if (G.closing > 0 && G.closing < 1) G.closing = Math.min(1, G.closing + dt / 1.1);
+  var steer = G.exit && G.exit.p > 0 && G.exit.p < 1 ? 14 * Math.sin(Math.PI * G.exit.p) : 0;
+  G.wheel += ((moving ? seg.curve * 9 : 0) + steer - G.wheel) * Math.min(1, dt * 3);   // 路往右彎，方向盤往右轉
+  G.VA += (S.alert - G.VA) * Math.min(1, dt * (G.fastVA ? 3.5 : 1.2));
+  if (G.clockTo != null) { G.clock += (G.clockTo - G.clock) * Math.min(1, dt * 1.6); if (Math.abs(G.clockTo - G.clock) < 0.5) { G.clock = G.clockTo; G.clockTo = null; } }
+  updateEffects(dt);
+  updateDash();
+  render();
+  if (!stopped) requestAnimationFrame(frame);
+}
+var stopped = false;
+
+/* =========================================================================
+   右邊的敘述與選項
+   ========================================================================= */
+var panel = $('panel'), S;
+function reset(policies) {   // policies：當完老闆「用新規則再開一次」時選到的改變；沒有就是第一次
+  var flex = !!policies && policies.indexOf('shift') >= 0;
+  S = { alert: flex ? GAME.flex.alert : GAME.start.alert, buffer: flex ? GAME.flex.buffer : GAME.start.buffer, mouth: GAME.start.mouth, betel: 0,
+    friend: GAME.start.friend, friendOn: false, crash: false, toiletLamp: false, nearMiss: 0, minAlert: flex ? GAME.flex.alert : GAME.start.alert,
+    calledBoss: false, arrival: null, picks: [], pay: null, cut: 0, fine: 0, sped: false, crashed: false,
+    policies: policies || [], flex: flex, run: policies ? 2 : 1 };
+  var dl = document.getElementById('ddl'); if (dl) dl.textContent = '期限 ' + (flex ? GAME.flex.deadline : '08:00');
+}
+function icon(n, c) { return '<img class="' + (c || 'ic-s') + '" src="' + (ICONS[n] || ICONS.truck) + '" alt="">'; }
+function signed(n, u) { return (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n).toLocaleString('en-US') + (u || ''); }
+function wait(ms) { return new Promise(function (r) { setTimeout(r, G.lessMotion || G.fast ? Math.min(ms, 700) : ms); }); }   // G.fast：再開一次時加快
+function isPortrait() { return window.matchMedia('(orientation:portrait),(max-width:760px)').matches; }
+function bufText(b) { return b < 0 ? '遲到 ' + (-b) + ' 分' : b === 0 ? '準時' : '早 ' + b + ' 分'; }
+function money(n) { return (n < 0 ? '−' : '') + Math.abs(Math.round(n)).toLocaleString('en-US') + ' 元'; }
+function statusHTML() {
+  return '<div class="status" role="status">' +
+    '<span class="st' + (S.alert < GAME.drowsy ? ' low' : '') + '">精神 ' + S.alert + '</span>' +
+    '<span class="st' + (S.buffer < 0 ? ' low' : '') + '">時間 ' + bufText(S.buffer) + '</span>' +
+    '<span class="st">口腔健康 ' + S.mouth + '</span><span class="st">檳榔 ' + S.betel + ' 顆</span>' +
+    (S.friendOn ? '<span class="st' + (S.friend < GAME.start.friend ? ' low' : '') + '">友情 ' + S.friend + '</span>' : '') +
+    (S.pay != null ? '<span class="st' + (S.cut ? ' low' : '') + '">運費 ' + money(S.pay) + '</span>' : '') +
+    (S.fine ? '<span class="st low">罰單 ' + money(-S.fine) + '</span>' : '') + '</div>';
+}
+function topHTML(tag) {
+  return '<div class="top"><span class="tag">' + tag + '</span><button class="toggle" id="lm" aria-pressed="' + G.lessMotion + '">減少動態 Less motion</button></div>';
+}
+function show(html) {
+  panel.innerHTML = html; panel.scrollTop = 0;
+  panel.classList.remove('anim'); void panel.offsetWidth; panel.classList.add('anim');
+  var lm = $('lm');
+  if (lm) lm.onclick = function () { G.lessMotion = !G.lessMotion; lm.setAttribute('aria-pressed', G.lessMotion); try { localStorage.setItem('drv_lessmotion', G.lessMotion ? '1' : '0'); } catch (e) {} };
+  var h = panel.querySelector('h1,h2'); if (h) { h.setAttribute('tabindex', '-1'); try { h.focus({ preventScroll: true }); } catch (e) {} }
+}
+function bubble(ic, text) {
+  if (!ic) { bubEl.classList.remove('on'); return; }
+  bubIco.innerHTML = '<img src="' + (ICONS[ic] || ICONS.truck) + '" alt="">'; bubTxt.textContent = text;
+  bubEl.classList.toggle('low', MODE !== 'drive' && MODE !== 'jam'); bubEl.classList.add('on');
+}
+function setPlace(mode, sky) {
+  MODE = mode; setSky(sky); frostEl.style.opacity = 0; G.exit = null; G.lead = 0; G.arrive = 1; G.closing = 0; G.extra = null;
+  view.classList.toggle('room', mode === 'hospital');
+}
+function flash(white) { flashEl.classList.toggle('white', !!white); flashEl.classList.remove('go'); void flashEl.offsetWidth; flashEl.classList.add('go'); }
+async function blackout(text, mid) {   // 黑畫面過場：text 是黑畫面上的字；mid 在全黑時執行
+  blackTxt.innerHTML = text || ''; blackEl.style.opacity = 1; await wait(1000);
+  if (mid) mid();
+  await wait(700); blackEl.style.opacity = 0; await wait(500);
+}
+async function dip(mid) {   // 很短的暗場（沒有字）
+  blackTxt.innerHTML = ''; blackEl.style.transition = 'opacity .45s ease'; blackEl.style.opacity = 1; await wait(480);
+  if (mid) mid();
+  blackEl.style.opacity = 0; await wait(480); blackEl.style.transition = '';
+}
+function until(fn, max) { return new Promise(function (r) { var t0 = Date.now(); (function chk() { if (fn() || Date.now() - t0 > max) r(); else setTimeout(chk, 50); })(); }); }
+// 開往休息站：看到出口牌子、打右轉方向燈、換到出口車道、慢慢停下來。減少動態時不演，直接換場
+async function exitToRest(text) {
+  if (G.lessMotion || G.fast || MODE !== 'drive') return false;
+  var NS = segments.length, cur = Math.floor(G.pos / SEG);
+  G.forceDrift = false; G.ffMul = 1.5;
+  G.exit = { start: (cur + 34) % NS, len: 170, p: 0, t0: G.t, a: 0, signIdx: (cur + 30) % NS, sign: { k: 'sign', off: 1.7, t1: '休息站 出口', t2: 'Rest Area  EXIT ↗' } };
+  ffEl.textContent = text; ffEl.classList.add('on', 'side');
+  await until(function () { return G.exit && G.exit.p >= 1; }, 4500);
+  G.stop = true; G.ffMul = 1; await wait(600);
+  ffEl.classList.remove('on');
+  setTimeout(function () { ffEl.classList.remove('side'); }, 350);   // 等淡出後再移回中間
+  return true;
+}
+// 從高速公路開進休息站停好（arrive：場景從遠處靠近）
+async function pullIntoRest(text) {
+  var went = await exitToRest(text);
+  if (!went) { G.stop = true; await wait(500); }
+  await dip(function () { setPlace('rest', G.skyName); G.stop = true; G.speed = 0; G.arrive = went ? 0 : 1; });
+  if (went) await wait(1500);
+}
+
+/* ---------- 開場 ---------- */
+function renderIntro() {
+  reset(); G.fast = false; setPlace('drive', 'night'); bubble(null); G.clock = GAME.start.clock; G.clockTo = null; G.VA = S.alert; G.stop = false;
+  show(topHTML('七年級・紅脣危機・情境決策遊戲') +
+    '<div class="head-row">' + icon('truck', 'ic-m') + '<h1>司機的一天 <span class="en">A Driver\'s Day</span></h1></div>' +
+    '<p class="story">你是一位卡車司機。凌晨 3 點出發，一車貨要在早上 8 點前送到，運費 ' + money(GAME.pay) + '，遲到每 10 分鐘扣 1 成。昨晚只睡了 4 個小時。</p>' +
+    '<div class="box-title" style="margin-top:0">今天的目標 <span class="en">Today\'s goals</span></div>' +
+    '<div class="goals"><div class="goal"><span class="mk">1</span>準時送到 On time</div><div class="goal"><span class="mk">2</span>安全開車 Drive safely</div><div class="goal"><span class="mk">3</span>晚上回家陪家人 Home for dinner</div></div>' +
+    '<p class="prompt-en">Choose on the ' + (isPortrait() ? 'bottom' : 'right') + '.　在' + (isPortrait() ? '下面' : '右邊') + '點選。</p>' +
+    '<div class="result">儀表板左邊是<b>精神</b>：越低，畫面越暗、越常眨眼，很低的時候車子會偏向路肩。右邊是<b>時間</b>（比 8 點早幾分鐘）、<b>口腔健康</b>和今天嚼了幾顆<b>檳榔</b>。</div>' +
+    '<p style="font-size:15.5px;margin:10px 0 0">後半段，你會換成貨運公司的<b>老闆</b>，看看改變環境能不能讓司機的一天不一樣。</p>' +
+    '<div class="note">這是虛構的情境。很多司機的選擇，和工作環境有關；我們看的是處境，不是要評斷誰。</div>' +
+    '<button class="btn" id="go">出發 Let\'s go!</button>' +
+    '<a class="link" href="?print=1">🖨 紙本版（老師用）Print version</a>');
+  $('go').onclick = function () { goScene(0); };
+}
+
+/* ---------- 第幾段、下一段是哪一段 ---------- */
+function sceneAt(i) {
+  var sc = GAME.scenes[i];
+  if (sc.policy) S.policies.forEach(function (p) { if (sc.policy[p]) sc = Object.assign({}, sc, sc.policy[p]); });   // 再開一次：環境變了
+  return S.crashed && sc.crashView ? Object.assign({}, sc, sc.crashView) : sc;
+}
+function nextScene(i) {   // if:'late' 只有遲到才出現；if:'safe' 出車禍就跳過
+  for (var j = i + 1; j < GAME.scenes.length; j++) {
+    var sc = GAME.scenes[j];
+    if (sc.if === 'late' && (!(S.buffer < 0) || S.flex)) continue;   // 期限有彈性：不用趕
+    if (sc.if === 'safe' && S.crashed) continue;
+    return j;
+  }
+  return -1;
+}
+function tagOf(sc) { return sc.tag + '　' + sc.no + ' / 6' + (S.run === 2 ? '・新規則' : ''); }
+function storyOf(sc) {
+  var late = Math.max(0, -S.buffer), cut = Math.min(10, Math.ceil(late / 10));
+  return sc.story.replace('{late}', late).replace('{cut}', cut).replace('{cutMoney}', Math.round(GAME.pay * cut * GAME.cutPer10).toLocaleString('en-US'));
+}
+
+/* ---------- 每一段開始：先算事件，再演過場，最後顯示 ---------- */
+function eventsFor(i) {
+  var sc = sceneAt(i), ev = [], willNearMiss = false;
+  if (i >= 1 && i <= 3) {
+    S.alert = Math.max(0, S.alert - GAME.decay);
+    ev.push({ ic: 'clock', cls: '', t: '時間過去了，精神慢慢下降。', fx: '精神 −' + GAME.decay });
+    if (S.crash) { S.alert = Math.max(0, S.alert - GAME.crash); ev.push({ ic: 'quid', cls: 'mix', t: '<b>檳榔的效果退了</b>，你比剛才更累，又想再來一顆。', fx: '精神 −' + GAME.crash }); }
+  }
+  S.crash = false;
+  if (sc.friend) S.friendOn = true;
+  if (i === 0 && S.run === 2) ev.push({ ic: 'office', cls: '', t: '<b>這一次，公司已經改變：</b>' + policyNames(S.policies) + '。', fx: '' });
+  if (sc.traffic) { S.buffer -= GAME.traffic; ev.push({ ic: 'jam', cls: 'mix', t: '<b>前面發生車禍，</b>塞了 ' + GAME.traffic + ' 分鐘。', fx: '時間 −' + GAME.traffic + ' 分' }); }
+  if (i >= 1 && i <= 3 && S.alert < GAME.drowsy) {
+    S.nearMiss++; willNearMiss = true;
+    ev.push({ ic: 'warn', cls: 'bad', t: '<b>危險！</b>你剛剛恍神了一下，差點偏離車道。疲勞駕駛很危險。', fx: '' });
+  }
+  if (sc.arrival) {   // 送到了：算運費（遲到每 10 分鐘扣 1 成）
+    S.arrival = S.buffer; var late = S.buffer < 0;
+    S.cut = late && !S.flex ? Math.min(10, Math.ceil(-S.buffer / 10)) : 0;   // 期限有彈性：晚到不扣錢
+    S.pay = Math.round(GAME.pay * (1 - S.cut * GAME.cutPer10));
+    ev.push({ ic: late ? 'clock' : 'truck', cls: late ? 'mix' : '', t: late
+      ? '<b>你遲到了 ' + (-S.buffer) + ' 分鐘。</b>' + (S.flex ? '期限有彈性，運費照拿。' : S.calledBoss ? '你有先跟老闆說，可是錢還是照扣。' : '老闆很不高興。')
+      : '<b>' + (S.flex ? '8 點半' : '8 點') + '前送到了！</b>' + (S.buffer > 0 ? '比期限早 ' + S.buffer + ' 分鐘。' : '剛好趕上。'), fx: '' });
+    ev.push({ ic: 'money', cls: S.cut ? 'mix' : '', t: '這一趟的運費：<b>' + money(S.pay) + '</b>' + (S.cut ? '（扣了 ' + S.cut + ' 成）' : '，全部拿到。'), fx: S.cut ? '−' + money(GAME.pay - S.pay) : '' });
+    if (S.fine) ev.push({ ic: 'ticket', cls: 'bad', t: '<b>超速罰單 ' + money(S.fine) + '</b>，要自己付。', fx: '' });
+  }
+  S.minAlert = Math.min(S.minAlert, S.alert);
+  return { ev: ev, nearMiss: willNearMiss };
+}
+
+async function goScene(i) {
+  var prevMode = MODE;
+  var E = eventsFor(i), sc = sceneAt(i);
+  show(topHTML(tagOf(sc)) + statusHTML() + '<h2>' + sc.time + '</h2><p class="story muted">……</p>');
+  bubble(null);
+  var driving = sc.view.mode === 'drive' || sc.view.mode === 'jam';
+  if (driving && (prevMode === 'drive' || prevMode === 'jam') && sc.view.mode === prevMode) {
+    // 繼續開：快轉到這一段的時間，天色慢慢變
+    ffEl.textContent = sc.time; ffEl.classList.add('on');
+    G.ffMul = 3.2; G.clockTo = sc.clock;
+    if (E.nearMiss) { await wait(900); G.forceDrift = true; }
+    await wait(1100); setSky(sc.view.sky); await wait(E.nearMiss ? 1500 : 900);
+    G.ffMul = 1; ffEl.classList.remove('off'); ffEl.classList.remove('on');
+  } else {
+    // 換地方：開一小段、停車、黑畫面換場景
+    if (prevMode === 'drive' || prevMode === 'jam') {
+      ffEl.textContent = sc.time; ffEl.classList.add('on'); G.ffMul = 3.2;
+      if (E.nearMiss) { await wait(700); G.forceDrift = true; await wait(1600); }
+      else await wait(1200);
+      G.ffMul = 1; ffEl.classList.remove('on');
+    }
+    var viaExit = sc.view.mode === 'rest' && prevMode === 'drive' && await exitToRest('往休息站 To the rest area');
+    if (!driving && !viaExit) { G.stop = true; await wait(900); }
+    await blackout('<div>' + sc.time + '<small>' + sc.tag.split('／')[1] + '</small></div>', function () {
+      setPlace(sc.view.mode, sc.view.sky); G.clock = sc.clock; G.clockTo = null; G.stop = !driving;
+      if (viaExit) G.arrive = 0.35;   // 黑畫面結束時，剛好看到車子開進休息站停好
+      if (sc.cold) frostEl.style.opacity = 1;
+    });
+  }
+  G.forceDrift = false;
+  if (sc.view.bubble) bubble(sc.view.bubble.icon, sc.view.bubble.text);
+  renderScene(i, E.ev);
+}
+
+function renderScene(i, ev) {
+  var sc = sceneAt(i);
+  var html = topHTML(tagOf(sc)) + statusHTML();
+  if (ev && ev.length) html += '<div class="events">' + ev.map(function (e) {
+    return '<div class="ev ' + e.cls + '">' + icon(e.ic) + '<div>' + e.t + '</div>' + (e.fx ? '<span class="fx">' + e.fx + '</span>' : '') + '</div>';
+  }).join('') + '</div>';
+  html += '<div class="head-row">' + icon(sc.icon, 'ic-m') + '<h2>' + sc.title + '</h2></div><p class="story">' + storyOf(sc) + '</p><p class="prompt-en">' + sc.en + '</p><div class="choices">';
+  sc.choices.forEach(function (c, k) {
+    var again = S.betel > 0 && c.zhAgain;
+    html += '<button class="choice" data-k="' + k + '"><span class="letter">' + 'ABCD'[k] + '</span>' + icon(c.icon) +
+      '<span class="t">' + (again ? c.zhAgain : c.zh) + '<span class="en">' + (again ? c.enAgain : c.en) + '</span></span></button>';
+  });
+  show(html + '</div>');
+  panel.setAttribute('data-scene', sc.id);   // 測試用：現在是哪一段
+  Array.prototype.forEach.call(panel.querySelectorAll('.choice'), function (b) { b.onclick = function () { choose(i, +b.getAttribute('data-k')); }; });
+}
+
+// 照鏡子：破斑硬突腫對照圖（手繪示意圖，內容依簡報第 19、22、33 頁）
+function oralHTML() {
+  var F = [
+    ['oral_ok', '正常 Healthy', '粉紅、光滑，沒有傷口', 'ok'],
+    ['oral_po', '破 Ulcer', '破洞、潰瘍，超過 2 週沒好'],
+    ['oral_ban', '斑 Patches', '白斑、紅斑，擦不掉'],
+    ['oral_ying', '硬 Stiff', '黏膜變硬，嘴巴張不開', '', ['放得進 3 指', '放不進去']],
+    ['oral_tu', '突 Lump', '突起的腫塊'],
+    ['oral_zhong', '腫 Swelling', '口腔或脖子腫起來', '', ['正常', '腫起來']]
+  ];
+  return '<div class="oral">' + F.map(function (f) {
+    return '<div class="oc' + (f[3] ? ' ' + f[3] : '') + '"><img src="' + ICONS[f[0]] + '" alt="' + f[1] + '：' + f[2] + '">' +
+      (f[4] ? '<div class="pair"><span>' + f[4][0] + '</span><span>' + f[4][1] + '</span></div>' : '') + '<b>' + f[1] + '</b><span>' + f[2] + '</span></div>';
+  }).join('') + '</div><p class="src">這些是示意圖，不是真實照片。看到這些變化，要去看牙科或耳鼻喉科。</p>';
+}
+
+async function choose(i, k) {
+  var sc = sceneAt(i), c = sc.choices[k], fx = c.fx || {}, act = c.act || { t: 'none' }, d = [];
+  var again = S.betel > 0 && c.zhAgain, label = again ? c.zhAgain : c.zh;
+  show(topHTML(tagOf(sc)) + statusHTML() + '<h2>' + label + '</h2><p class="story muted">……</p>');
+  bubble(null);
+  // 在駕駛座演出這個選擇
+  if (act.t === 'stop') {
+    if (act.rest && MODE === 'drive') await pullIntoRest('往休息站 To the rest area');   // 高速公路上不能隨便停：開進休息站
+    else { G.stop = true; await wait(1400); }
+    if (act.sleep) { G.lidTo = 1; await wait(900); }   // 閉上眼睛
+    await blackout(act.text, function () { G.clockTo = G.clock + act.min; });
+    if (act.sleep) { G.lidTo = 0; await wait(700); }   // 睡醒
+    G.stop = false;
+  } else if (act.t === 'coffee') {   // 喝完沒多久就想上廁所：大貨車不能隨便停，馬上開進休息站
+    bubble('coffee', '咕嚕咕嚕……'); G.fastVA = true; await wait(1300);
+    S.toiletLamp = true; bubble('toilet', '糟糕，好想上廁所！'); await wait(1300); bubble(null);
+    if (MODE === 'drive') await pullIntoRest('找廁所 To the restroom'); else { G.stop = true; await wait(600); }
+    await blackout('上廁所<small>在休息站上廁所 15 分鐘 Restroom break 15 minutes</small>', function () { G.clockTo = G.clock + GAME.toilet; S.toiletLamp = false; });
+    G.stop = false;
+  } else if (act.t === 'speed') {   // 加速趕路：精神夠 → 測速照相；太累 → 前車急煞，來不及反應
+    ffEl.textContent = '加速 Speeding'; ffEl.classList.add('on', 'side'); G.ffMul = 1.9;
+    if (S.alert < GAME.tiredCrash) {
+      await wait(1300); G.closing = 0.001; await wait(1150);
+      G.rumble = 0.5; flash(false); await wait(250);
+      ffEl.classList.remove('on');
+      await blackout('砰！<small>發生車禍，你被送到醫院 Crash</small>', function () { setPlace('hospital', 'morning'); G.stop = true; G.speed = 0; G.ffMul = 1; });
+      S.crashed = true;
+    } else {
+      G.extra = { idx: (Math.floor(G.pos / SEG) + 30) % segments.length, sp: { k: 'cam', off: 1.45 } };
+      await wait(1500); flash(true); bubble('ticket', '測速照相：超速罰單 ' + money(GAME.fine)); await wait(1500);
+      ffEl.classList.remove('on'); G.ffMul = 1; S.fine = GAME.fine; S.sped = true;
+    }
+    setTimeout(function () { ffEl.classList.remove('side'); }, 350);
+  }
+  else if (act.t === 'heart') { G.heart = act.myth ? 4 : 7; G.fastVA = true; if (act.myth) { frostEl.style.opacity = 0.35; } await wait(900); }
+  else if (act.t === 'wind') { G.wind = 1.4; await wait(900); }
+  else if (act.t === 'bubble') { bubble(act.icon, act.text); await wait(1300); }
+  else if (act.t === 'splash') { splashEl.classList.remove('go'); void splashEl.offsetWidth; splashEl.classList.add('go'); await wait(1000); }
+  else if (act.t === 'thaw') { bubble(act.icon, '好溫暖……'); frostEl.style.opacity = 0; await wait(1300); }
+  else await wait(500);
+  if (fx.alert) { var a0 = S.alert; S.alert = Math.min(100, S.alert + fx.alert); d.push(['精神', S.alert - a0, '']); }
+  if (fx.buffer && !S.crashed) { S.buffer += fx.buffer; d.push(['時間', fx.buffer, ' 分']); }
+  if (fx.mouth) { var m0 = S.mouth; S.mouth = Math.max(0, S.mouth + fx.mouth); d.push(['口腔健康', S.mouth - m0, '']); }
+  if (fx.betel) { S.betel += fx.betel; d.push(['檳榔', fx.betel, ' 顆', true]); }
+  if (fx.friend) { var f0 = S.friend; S.friend = Math.max(0, Math.min(100, S.friend + fx.friend)); d.push(['友情', S.friend - f0, '']); }
+  if (act.t === 'speed' && S.fine) d.push(['罰單', -S.fine, ' 元']);
+  if (c.crash) S.crash = true;
+  if (c.calledBoss) S.calledBoss = true;
+  S.toiletLamp = false;
+  if (act.myth) setTimeout(function () { if (MODE === 'dock') frostEl.style.opacity = 1; }, 4500);   // 熱熱的感覺只是暫時的
+  await wait(300); G.fastVA = false;
+  var oc = c.outcome ? c.outcome[S.crashed ? 'crash' : 'ticket'] : c;
+  var fb = again && c.fbAgain ? c.fbAgain : S.flex && c.fbFlex ? c.fbFlex : oc.fb, nexts = [];
+  if (c.crash && i < 3) nexts.push('下一段：檳榔的效果會退');
+  if (act.t === 'speed' && S.crashed) nexts.push('貨沒送到，今晚回不了家');
+  var nxt = nextScene(i), lastScene = nxt < 0;
+  show(topHTML(tagOf(sc)) + statusHTML() +
+    '<div class="fb ' + c.tone + '" role="status"><div class="you">你選了：' + label + '</div>' +
+    '<div class="head">' + icon(c.icon) + '<div><h2 style="font-size:18.5px">' + oc.head + '</h2><span class="en">' + oc.headEn + '</span></div></div>' +
+    '<div class="body">' + fb + '</div>' +
+    (d.length ? '<div class="deltas">' + d.map(function (x) { var good = x[3] ? x[1] < 0 : x[1] > 0; return '<span class="d ' + (good ? 'up' : 'down') + '">' + x[0] + ' ' + signed(x[1], x[2]) + '</span>'; }).join('') + '</div>' : '') +
+    (nexts.length ? '<div class="deltas">' + nexts.map(function (t) { return '<span class="d">' + t + '</span>'; }).join('') + '</div>' : '') +
+    (c.figs ? oralHTML() : '') +
+    '</div><button class="btn" id="next">' + (lastScene ? '看看今天的結果 See your day →' : sc.arrival ? '下班回家 Next →' : '繼續 Next →') + '</button>');
+  $('next').onclick = function () { $('next').disabled = true; if (lastScene) { if (S.run === 2) renderCompare(); else renderSummary(); } else goScene(nxt); };
+}
+
+/* ---------- 今天的結果：四個目標，加上不同的結局 ---------- */
+function goalList() {
+  var arr = S.arrival, late = arr != null && arr < 0;
+  return [
+    ['準時送到 On time', !S.crashed && arr != null && arr >= 0, S.crashed ? '貨沒送到' : bufText(arr)],
+    ['安全開車 Drive safely', !S.crashed && !S.sped && S.nearMiss === 0, S.crashed ? '出了車禍' : S.sped ? '超速' : S.nearMiss ? '差點出事 ' + S.nearMiss + ' 次' : '沒有危險'],
+    ['回家陪家人 Home for dinner', !S.crashed, S.crashed ? '在醫院' : '18:00 到家'],
+    ['不靠檳榔 No betel', S.betel === 0, S.betel + ' 顆']
+  ];
+}
+function ending() {   // 由上往下，符合第一個就是（紙本版也用這個表）
+  var late = S.arrival != null && S.arrival < 0, all = goalList().every(function (g) { return g[1]; });
+  if (S.crashed) return ['今晚回不了家', 'Not home tonight', 'hospital'];
+  if (S.sped) return ['趕上了時間，卻賠了更多', 'Saved time, lost money', 'ticket'];
+  if (S.nearMiss > 0) return ['平安回家了，可是差點出事', 'Home safe, but it was close', 'warn'];
+  if (S.betel > 0 && !late) return ['撐過了今天，可是……', 'You made it, but…', 'quid'];
+  if (late) return ['晚了一點、少了薪水，但平安到家', 'Late and paid less, but safe', 'clock'];
+  if (all) return ['準時、平安、健康，回家吃晚飯', 'You did it all', 'house'];
+  return ['清醒又準時', 'Awake and on time', 'truck'];
+}
+function renderSummary() {
+  bubble(null);
+  var arr = S.arrival, late = arr != null && arr < 0, net = S.crashed ? 0 : (S.pay || 0) - S.fine;
+  var goals = goalList(), okN = goals.filter(function (g) { return g[1]; }).length, E = ending();
+  var lines = [];
+  if (S.crashed) lines.push('貨沒有送到，今天<b>沒有收入</b>，還受了傷，今晚回不了家。');
+  else if (S.fine) lines.push('運費 ' + money(S.pay) + '，減掉罰單 ' + money(S.fine) + '，今天' + (net < 0 ? '反而<b>倒貼 ' + money(-net) + '</b>' : '只剩 <b>' + money(net) + '</b>') + '。');
+  else if (late) lines.push('你遲到了 ' + (-arr) + ' 分鐘，運費扣了 ' + S.cut + ' 成，拿到 <b>' + money(S.pay) + '</b>。休息需要時間，可是排班沒有留時間給休息。');
+  else lines.push('運費 <b>' + money(S.pay) + '</b> 全部拿到。');
+  if (S.betel > 0) lines.push('你今天嚼了 <b>' + S.betel + ' 顆</b>檳榔。每一顆的精神都撐不久，所以會一顆接一顆。');
+  else lines.push('你今天<b>沒有嚼檳榔</b>。');
+  if (S.betel > 0 && !late && !S.crashed) lines.push('你準時送到了，可是準時的代價，是嘴巴和身體在承擔。');
+  if (S.nearMiss > 0) lines.push('你有 <b>' + S.nearMiss + ' 次</b>差點打瞌睡。疲勞駕駛不只危害自己，也危害路上的其他人。');
+  if (S.friendOn && S.friend < GAME.start.friend) lines.push('你拒絕了同事的檳榔，友情從 ' + GAME.start.friend + ' 掉到 <b>' + S.friend + '</b>。這就是人情壓力；關係可以慢慢補回來。');
+  else if (S.friendOn && S.friend > GAME.start.friend) lines.push('你收下了同事的檳榔，關係更近了，嘴巴卻要付出代價。');
+  show(topHTML('今天的結果 Your Day') +
+    '<div class="head-row">' + icon(E[2], 'ic-m') + '<div><h2>' + E[0] + '</h2><div class="en" style="font-size:14px">' + E[1] + '</div></div></div>' +
+    '<div class="box-title">今天的目標：做到 ' + okN + ' / 4 <span class="en">Goals</span></div>' +
+    '<div class="goals">' + goals.map(function (g) {
+      return '<div class="goal ' + (g[1] ? 'ok' : 'no') + '"><span class="mk">' + (g[1] ? '✓' : '✗') + '</span>' + g[0] + '<span class="why">' + g[2] + '</span></div>';
+    }).join('') + '</div>' +
+    '<div class="stats">' +
+      '<div class="stat"><div class="k">今天收入</div><div class="v' + (net < GAME.pay ? ' bad' : '') + '">' + money(net) + '</div></div>' +
+      '<div class="stat"><div class="k">檳榔</div><div class="v">' + S.betel + ' 顆</div></div>' +
+      '<div class="stat"><div class="k">精神最低</div><div class="v' + (S.minAlert < GAME.drowsy ? ' bad' : '') + '">' + S.minAlert + '</div></div>' +
+      '<div class="stat"><div class="k">口腔健康</div><div class="v">' + S.mouth + '</div></div>' +
+    '</div>' +
+    '<ul class="lines">' + lines.map(function (l) { return '<li>' + l + '</li>'; }).join('') + '</ul>' +
+    '<div class="box-title">這樣的提神，真的好嗎？ <span class="en">Is it really worth it?</span></div>' +
+    '<div class="compare">' +
+      '<div class="cmp betel"><div class="h">' + icon('quid') + '檳榔</div><ul><li>提神只是短暫的，要一顆接一顆</li><li>國際癌症研究署第 1 類：確定會致癌</li><li>只嚼檳榔，得口腔癌的機會是一般人的 28 倍</li></ul></div>' +
+      '<div class="cmp"><div class="h">' + icon('coffee') + '咖啡</div><ul><li>也會提神，也會依賴</li><li>第 3 類：無法歸類為致癌物</li><li>比較容易想上廁所</li></ul></div>' +
+      '<div class="cmp"><div class="h">' + icon('nap') + '休息</div><ul><li>身體真正需要的</li><li>睡 15 分鐘、下車走一走</li><li>可是需要時間</li></ul></div>' +
+    '</div>' +
+    '<div class="quote">準時送到、安全開車、晚上回家陪家人，要同時做到真的不容易。很多好方法，都卡在「時間不夠」和「怕被扣錢」。</div>' +
+    '<p class="src">陸上運輸業，是因口腔癌過世人數最多的三個行業之一（衛福部 2017 年新聞稿，引勞動部 93～95 年資料）。28 倍：課本、國健署 2022/12/2。IARC：Monographs Vol. 85、116。超速罰款：道路交通管理處罰條例第 33 條。運費和扣薪是虛構的。</p>' +
+    '<button class="btn" id="boss">換你當老闆 Now you\'re the boss →</button>');
+  $('boss').onclick = async function () {
+    $('boss').disabled = true;
+    await blackout('<div>換你當老闆<small>Now you\'re the boss</small></div>', function () { setPlace('office', 'day'); G.stop = true; G.clock = 600; });
+    renderBoss();
+  };
+}
+
+/* ---------- 換你當老闆 ---------- */
+var FIRST = null;   // 第一次的結果，留著和「用新規則再開一次」比較
+function policyNames(ids) {
+  return ids.map(function (id) { for (var i = 0; i < GAME.policies.length; i++) if (GAME.policies[i].id === id) return '「' + GAME.policies[i].zh + '」'; }).join('和');
+}
+function snapshot() {
+  return { ending: ending(), ok: goalList().filter(function (g) { return g[1]; }).length, net: S.crashed ? 0 : (S.pay || 0) - S.fine,
+    betel: S.betel, minAlert: S.minAlert, friend: S.friend, friendOn: S.friendOn };
+}
+function renderBoss() {
+  FIRST = snapshot();
+  S.picks = [];
+  show(topHTML('換你當老闆 Now You\'re the Boss') +
+    '<div class="head-row">' + icon('office', 'ic-m') + '<h2>你開了一家貨運公司</h2></div>' +
+    '<p class="story">客人要求貨一定要準時送到。可是你也知道，很多司機靠檳榔提神；員工生病了，公司也有損失。</p>' +
+    '<p class="prompt-en">Pick 2.　這個月的預算，只夠先做 2 件事：</p>' +
+    '<div class="policies">' + GAME.policies.map(function (p) {
+      return '<button class="pol" aria-pressed="false" data-id="' + p.id + '">' + icon(p.icon) + '<span class="t">' + p.zh + '</span><span class="en">' + p.en + '</span><span class="cost">' + p.cost + '</span><span class="tick" aria-hidden="true">✓</span></button>';
+    }).join('') + '</div>' +
+    '<div class="pick-count" id="pc" aria-live="polite">已選 0 / 2</div>' +
+    '<button class="btn" id="replay" disabled>用新規則再開一次 Drive again →</button>' +
+    '<p class="src" style="text-align:center">同一天再走一次（動畫加快，約 3 分鐘），看看結果有沒有不一樣。</p>' +
+    '<button class="btn ghost" id="doit" disabled>時間不夠：直接看改變之後 Skip</button>');
+  var btns = panel.querySelectorAll('.pol'), doit = $('doit'), replay = $('replay'), pc = $('pc');
+  Array.prototype.forEach.call(btns, function (b) {
+    b.onclick = function () {
+      var id = b.getAttribute('data-id'), at = S.picks.indexOf(id);
+      if (at >= 0) S.picks.splice(at, 1); else { if (S.picks.length >= 2) S.picks.shift(); S.picks.push(id); }
+      Array.prototype.forEach.call(btns, function (x) { x.setAttribute('aria-pressed', S.picks.indexOf(x.getAttribute('data-id')) >= 0 ? 'true' : 'false'); });
+      pc.textContent = '已選 ' + S.picks.length + ' / 2'; doit.disabled = replay.disabled = S.picks.length !== 2;
+    };
+  });
+  doit.onclick = renderAfter;
+  replay.onclick = async function () {   // 用新規則，同一天再開一次
+    replay.disabled = doit.disabled = true;
+    var picks = S.picks.slice();
+    await blackout('<div>同一天，換個環境<small>' + policyNames(picks) + '</small></div>', function () {
+      reset(picks); G.fast = true; setPlace('drive', 'night'); G.clock = GAME.start.clock; G.clockTo = null; G.VA = S.alert; G.stop = false; G.speed = 0;
+    });
+    goScene(0);
+  };
+}
+
+/* ---------- 再開一次之後：和第一次比較 ---------- */
+function renderCompare() {
+  bubble(null); G.fast = false;
+  var A = FIRST, B = snapshot(), picks = S.policies;
+  var rows = [
+    ['結局', A.ending[0], B.ending[0], 0],
+    ['目標做到', A.ok + ' / 4', B.ok + ' / 4', B.ok - A.ok],
+    ['今天收入', money(A.net), money(B.net), B.net - A.net],
+    ['檳榔', A.betel + ' 顆', B.betel + ' 顆', A.betel - B.betel],
+    ['精神最低', A.minAlert, B.minAlert, B.minAlert - A.minAlert],
+    ['友情', A.friendOn ? A.friend : '—', B.friendOn ? B.friend : '—', A.friendOn && B.friendOn ? B.friend - A.friend : 0]
+  ];
+  var msg = B.ok > A.ok ? '換了環境，你的目標從 ' + A.ok + ' 個變成 ' + B.ok + ' 個。'
+    : B.ok < A.ok ? '這一次反而少做到 ' + (A.ok - B.ok) + ' 個目標。環境變了，選擇還是在你手上。'
+    : B.net > A.net ? '目標一樣做到 ' + B.ok + ' 個，可是收入多了 ' + money(B.net - A.net) + '。'
+    : '這一次結果差不多。想一想：你選的改變，有沒有碰到你遇到的難題？';
+  var why = picks.indexOf('shift') >= 0 ? '「排班」讓期限有彈性：累了可以休息，也不用冒險趕路。很多問題的源頭，是時間太趕。'
+    : '你沒有選「排班」，期限一樣趕：想睡、塞車、怕被扣錢的難題還在。';
+  show(topHTML('換了環境之後 After') +
+    '<div class="head-row">' + icon(B.ending[2], 'ic-m') + '<div><h2>' + B.ending[0] + '</h2><div class="en" style="font-size:14px">' + B.ending[1] + '</div></div></div>' +
+    '<p class="muted" style="margin:6px 0 0;font-size:15px">你選了' + policyNames(picks) + '，再開一次同一天。</p>' +
+    '<table class="vs"><thead><tr><th scope="col"></th><th scope="col">第一次<span class="en">Before</span></th><th scope="col">換了環境<span class="en">After</span></th></tr></thead><tbody>' +
+    rows.map(function (r) {
+      var cls = r[3] > 0 ? ' class="better"' : r[3] < 0 ? ' class="worse"' : '';
+      return '<tr><th scope="row">' + r[0] + '</th><td>' + r[1] + '</td><td' + cls + '>' + r[2] + (r[3] > 0 ? ' ▲' : r[3] < 0 ? ' ▼' : '') + '</td></tr>';
+    }).join('') + '</tbody></table>' +
+    '<div class="big-msg">' + msg + '</div><p style="margin:0;font-size:15.5px">' + why + '</p>' +
+    '<ul class="lines">' + picks.map(function (id) { var p = GAME.policies.filter(function (x) { return x.id === id; })[0]; return '<li><b>' + p.zh + '</b>：' + p.effect + '</li>'; }).join('') + '</ul>' +
+    '<div class="quote">要減少嚼檳榔，不能只靠個人的意志力，也要改變環境。</div>' +
+    '<button class="btn" id="talk">下一步 Next →</button>');
+  $('talk').onclick = renderEnd;
+}
+
+/* ---------- 改變之後的一天 ---------- */
+function renderAfter() {
+  var on = 0;
+  var rows = GAME.after.map(function (r) {
+    var hit = S.picks.indexOf(r.need) >= 0; if (hit) on++;
+    return '<div class="tl ' + (hit ? 'on' : 'off') + '"><div class="time">' + r.time + '</div><div class="txt"><span class="lbl">' + (hit ? '變簡單了' : '還是一樣') + '</span>' + (hit ? r.after : r.before) + '</div></div>';
+  }).join('');
+  var names = S.picks.map(function (id) { for (var i = 0; i < GAME.policies.length; i++) if (GAME.policies[i].id === id) return '「' + GAME.policies[i].zh + '」'; }).join('和');
+  var msg = S.picks.indexOf('shift') >= 0 ? '「排班」一次改變了 3 個時刻。很多問題的源頭，是時間太趕。' : '你沒有選「排班」，所以凌晨想睡、塞車被催的難題還在。想一想：哪一個改變最有用？';
+  show(topHTML('改變之後 After the Changes') + '<h2>同一天，換個環境</h2>' +
+    '<p class="muted" style="margin:4px 0 0;font-size:15px">你選了' + names + '。</p>' +
+    '<div class="timeline">' + rows + '</div>' +
+    '<div class="big-msg">6 個難題裡，有 ' + on + ' 個變簡單了。</div><p style="margin:0;font-size:15.5px">' + msg + '</p>' +
+    '<div class="quote">要減少嚼檳榔，不能只靠個人的意志力，也要改變環境。</div>' +
+    '<button class="btn" id="talk">下一步 Next →</button>');
+  $('talk').onclick = renderEnd;
+}
+
+/* ---------- 帶回課堂 ---------- */
+var TALK = [   // 帶回課堂的問題（遊戲和紙本版共用）
+  ['為什麼司機、工人比辦公室上班族更常靠檳榔提神？', 'Why do drivers chew more than office workers?'],
+  ['準時送到、安全開車、晚上回家陪家人，為什麼很難同時做到？', 'Why is it hard to do it all?'],
+  ['這樣的提神，真的好嗎？用 Claim – Support – Question 寫在學習單 Part 4。', 'Is it really worth it?'],
+  ['你選的改變，哪一個最有用？為什麼？', 'Which change works best? Why?']
+];
+function renderEnd() {
+  show(topHTML('帶回課堂 Let\'s Talk') + '<h2>想一想，跟旁邊的人說說看</h2>' +
+    '<div class="qs">' + TALK.map(function (q) { return '<div class="q"><div><b>' + q[0] + '</b><span class="en">' + q[1] + '</span></div></div>'; }).join('') + '</div>' +
+    '<div class="note">拒絕的是檳榔，不是遞檳榔的人。這個遊戲裡的人都是虛構的；我們關心的是處境，不是評斷任何人。</div>' +
+    '<button class="btn" id="other">換個選法試試看 Try other choices</button>' +
+    '<button class="btn ghost" id="again">回到開頭 Play again</button>');
+  $('again').onclick = renderIntro;
+  $('other').onclick = function () { reset(); G.fast = false; setPlace('drive', 'night'); G.clock = 270; G.stop = false; goSceneFresh(); };
+}
+async function goSceneFresh() { await blackout('<div>04:30<small>再一次 Once more</small></div>', function () { setPlace('drive', 'night'); G.clock = 270; G.stop = false; }); goScene(0); }
+
+/* ---------- 紙本版（老師用）：?print=1 ---------- */
+function fxText(c) {
+  var f = c.fx || {}, p = [];
+  if (f.alert) p.push('精神 ' + signed(f.alert));
+  if (f.buffer) p.push('時間 ' + signed(f.buffer, ' 分'));
+  if (f.mouth) p.push('口腔 ' + signed(f.mouth));
+  if (f.betel) p.push('檳榔 +' + f.betel);
+  if (f.friend) p.push('友情 ' + signed(f.friend));
+  if (c.crash) p.push('下一段精神再 −' + GAME.crash);
+  if (c.act && c.act.t === 'coffee') p.push('馬上開進休息站上廁所');
+  if (c.outcome) p.push('精神 ' + GAME.tiredCrash + ' 以上：超速罰單 ' + money(GAME.fine) + '；低於 ' + GAME.tiredCrash + '：出車禍送醫，跳過第 5 段，第 6 段在醫院');
+  return p.length ? p.join('、') : '量表不變';
+}
+function renderPrint() {
+  stopped = true;
+  reset();
+  document.body.className = 'printing';
+  var h = '<div class="print"><h1>司機的一天：紙本版（老師用）</h1>' +
+    '<div>七年級 第1單元第3章〈紅脣危機〉｜接簡報第37～41頁｜約 10 分鐘</div>' +
+    '<div class="tools"><button onclick="window.print()">列印 Print</button><button onclick="location.href=location.pathname">回到遊戲 Back to game</button></div>' +
+    '<p><b>玩法：</b>老師唸情境，全班舉手選 A／B／C／D，多數決。黑板寫數字並跟著更新：<b>精神 ' + GAME.start.alert + '、時間 早 ' + GAME.start.buffer + ' 分、口腔健康 ' + GAME.start.mouth + '、檳榔 0 顆、友情 ' + GAME.start.friend + '</b>。' +
+    '第 2～4 段開始時，精神先 −' + GAME.decay + '；精神低於 ' + GAME.drowsy + ' 時，唸出「你剛剛恍神了一下，差點偏離車道」。每段揭曉後唸「回饋」。</p>' +
+    '<p><b>薪水：</b>運費 ' + money(GAME.pay) + '。遲到每 10 分鐘扣 1 成（不滿 10 分鐘也算：遲到 1～10 分扣 200 元，11～20 分扣 400 元……）。超速罰單 ' + money(GAME.fine) + '，駕駛自己付（高速公路超速罰 3,000～6,000 元，道路交通管理處罰條例第 33 條）。</p>' +
+    '<p><b>今天的目標：</b>準時送到、安全開車、晚上回家陪家人，再加上不靠檳榔，共 4 個。</p>' +
+    '<p>這是虛構的情境，運費和扣薪也是虛構的。很多司機的選擇，和工作環境有關；我們看的是處境，不是要評斷誰。</p>';
+  GAME.scenes.forEach(function (sc, i) {
+    var pre = [];
+    if (i >= 1 && i <= 3) pre.push('精神 −' + GAME.decay + '；上一段選了檳榔，精神再 −' + GAME.crash);
+    if (sc.traffic) pre.push('塞車：時間 −' + GAME.traffic + ' 分');
+    if (sc.if === 'late') pre.push('只有「時間」已經變成遲到，才唸這一段；沒遲到就跳到第 5 段');
+    if (sc.if === 'safe') pre.push('出了車禍就跳過這一段');
+    if (sc.arrival) pre.push('看「時間」：還是「早」就是準時，運費 ' + money(GAME.pay) + ' 全拿；遲到就每 10 分鐘扣 1 成。有罰單的話，再減 ' + money(GAME.fine));
+    if (sc.crashView) pre.push('出了車禍的話，改在醫院：' + sc.crashView.story);
+    var story = sc.story.replace('{late}', '＿').replace('{cut}', '＿').replace('{cutMoney}', '＿');
+    h += '<div class="scn"><h2>' + sc.no + (sc.if === 'late' ? '（遲到時）' : '') + '. ' + sc.time + '　' + sc.title + '（' + sc.en + '）</h2>' +
+      (pre.length ? '<div class="fxp">開始前：' + pre.join('；') + '</div>' : '') +
+      '<p>' + story + '</p><table><tr><th style="width:34%">選項</th><th style="width:24%">量表</th><th>回饋</th></tr>' +
+      sc.choices.map(function (c, k) {
+        var fb = c.outcome ? '罰單：' + c.outcome.ticket.fb + '<div class="fxp">車禍：' + c.outcome.crash.fb + '</div>' : c.fb;
+        return '<tr><td><b>' + 'ABCD'[k] + '</b> ' + c.zh + (c.zhAgain ? '（已經嚼過：' + c.zhAgain + '）' : '') + '<div class="fxp">' + c.en + '</div></td><td class="fxp">' + fxText(c) + '</td><td>' + fb + (c.fbAgain ? '<div class="fxp">已經嚼過時：' + c.fbAgain + '</div>' : '') + '</td></tr>';
+      }).join('') + '</table>' +
+      (sc.choices.some(function (c) { return c.figs; }) ? '<div class="fxp">選 A 時，給學生看「破斑硬突腫」對照圖：</div>' + oralHTML() : '') + '</div>';
+  });
+  h += '<h2>結局（由上往下，符合第一個就是）</h2><table><tr><th style="width:36%">條件</th><th>結局</th></tr>' +
+    [['出了車禍', '今晚回不了家'], ['超速被開罰單', '趕上了時間，卻賠了更多'], ['差點打瞌睡（精神低於 ' + GAME.drowsy + '）', '平安回家了，可是差點出事'],
+     ['嚼了檳榔，而且準時', '撐過了今天，可是……'], ['遲到', '晚了一點、少了薪水，但平安到家'], ['4 個目標都做到', '準時、平安、健康，回家吃晚飯']]
+      .map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join('') + '</table>' +
+    '<h2>換你當老闆（全班選 2 項）</h2><p>你開了一家貨運公司。客人要求貨一定要準時送到；很多司機靠檳榔提神，員工生病了，公司也有損失。這個月只夠先做 2 件事：</p>' +
+    '<table><tr><th>改變</th><th>代價</th><th>用新規則再開一次時</th></tr>' + GAME.policies.map(function (p) { return '<tr><td>' + p.zh + '（' + p.en + '）</td><td>' + p.cost.replace('代價：', '') + '</td><td>' + p.effect + '</td></tr>'; }).join('') + '</table>' +
+    '<p>遊戲版選好 2 項後，可以「用新規則再開一次」同一天（動畫加快，約 3 分鐘），最後並排比較兩次的結局、目標、收入、檳榔、精神和友情。紙本版可以請全班用新規則再投一次第 1、3、4 段，在黑板比較。時間不夠就直接看下面的「改變之後的一天」。</p>' +
+    '<h2>改變之後的一天（選到的打勾）</h2><table><tr><th style="width:12%">時間</th><th>沒有改變</th><th>有改變（需要的項目）</th></tr>' +
+    GAME.after.map(function (r) {
+      var p = GAME.policies.filter(function (x) { return x.id === r.need; })[0];
+      return '<tr><td>' + r.time + '</td><td>' + r.before + '</td><td>□ ' + r.after + '<div class="fxp">需要：' + p.zh + '</div></td></tr>';
+    }).join('') + '</table>' +
+    '<h2>帶回課堂</h2><ol>' + TALK.map(function (q) { return '<li>' + q[0] + '</li>'; }).join('') + '</ol>' +
+    '<p class="fxp">資料：〈紅脣危機〉簡報第12、19、22、29、31、33、37～43頁；國健署新聞稿 2022/12/2、2023/4/20；衛福部新聞稿 2017/11/30；IARC Monographs Vol. 85、116；道路交通管理處罰條例第 33 條。口腔圖是手繪示意圖。</p></div>';
+  $('app').outerHTML = h;
+}
+
+/* ---------- 開始 ---------- */
+(function () {
+  var q;
+  try { q = new URLSearchParams(location.search); } catch (e) { q = { get: function () { return null; } }; }
+  reset();
+  if (q.get('print') === '1') { renderPrint(); return; }
+  try { G.lessMotion = localStorage.getItem('drv_lessmotion') === '1' || window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+  buildTrack(); buildSky(); resize();
+  window.addEventListener('resize', resize);
+  renderIntro();
+  requestAnimationFrame(frame);
+})();
+</script>
+
+<!-- chs-hub-link：健康群島網站加的「回到島上」連結。網址有 ?from=hub 才顯示，直接開檔不會出現。由 scripts/sync_games.js 自動加入。 -->
+<style>
+  .chs-back{position:fixed;top:10px;left:10px;z-index:9999;display:inline-flex;align-items:center;gap:6px;
+    background:#fffdf7;color:#2b2b2b;border:2px solid #2b2b2b;border-radius:999px;padding:7px 14px 7px 12px;
+    font:800 14px/1.2 "PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;text-decoration:none;
+    box-shadow:0 6px 16px -6px rgba(0,0,0,.45);}
+  .chs-back:hover{background:#fff3d6;}
+  .chs-back:focus-visible{outline:3px solid #f59e0b;outline-offset:3px;}
+  body.chs-hub{padding-top:58px !important;}
+  @media print{.chs-back{display:none !important;} body.chs-hub{padding-top:0 !important;}}
+</style>
+<script>
+(function(){
+  try{
+    var q = new URLSearchParams(location.search);
+    if(q.get('from') !== 'hub') return;
+    var id = q.get('island');
+    var a = document.createElement('a');
+    a.className = 'chs-back';
+    a.href = id ? '../../island.html?id=' + encodeURIComponent(id) + '#stamp' : '../../index.html';
+    a.textContent = '← 回到島上 Back to island';
+    document.body.appendChild(a);
+    document.body.classList.add('chs-hub');
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
